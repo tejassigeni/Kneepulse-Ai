@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://kneepulse:kneepulse_dev@localhost:5432/kneepulse"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
+    # Sensor ingestion & request limits
+    max_sample_batch_size: int = 1000
+    max_request_body_bytes: int = 2 * 1024 * 1024
+    supported_sensor_schema_version: str = "1.0"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, v: object) -> object:

@@ -1,0 +1,52 @@
+"""Read-only schemas for stored processed metrics, anomaly events, and predictions."""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pydantic import Field
+
+from app.schemas.common import AnomalySeverity, ORMModel, ReviewStatus, ValidationStatus
+
+
+class ProcessedMetricRead(ORMModel):
+    id: uuid.UUID
+    session_id: uuid.UUID
+    metric_name: str
+    metric_value: float
+    unit: str
+    measurement_window: str
+    algorithm_version: str
+    calculated_at: datetime
+    metadata: dict[str, Any] | None = Field(default=None, validation_alias="metadata_json")
+
+
+class AnomalyEventRead(ORMModel):
+    id: uuid.UUID
+    patient_id: uuid.UUID
+    session_id: uuid.UUID
+    anomaly_type: str
+    severity: AnomalySeverity
+    detection_score: float
+    event_timestamp: datetime
+    baseline_version: str
+    model_version: str
+    supporting_evidence: dict[str, Any]
+    review_status: ReviewStatus
+    created_at: datetime
+
+
+class PredictionResultRead(ORMModel):
+    id: uuid.UUID
+    patient_id: uuid.UUID
+    session_id: uuid.UUID | None
+    predicted_metric: str
+    prediction_horizon: str
+    predicted_value: float
+    unit: str
+    confidence_interval_low: float | None
+    confidence_interval_high: float | None
+    model_version: str
+    generated_at: datetime
+    input_summary: dict[str, Any]
+    validation_status: ValidationStatus

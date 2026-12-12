@@ -27,12 +27,21 @@ flowchart LR
 ## Backend layers
 | Layer | Path |
 |-------|------|
-| Settings | `app/core/config.py` |
-| DB engine/session | `app/db/session.py`, models registry `app/db/models.py` |
-| Services | `app/services/*` |
+| Settings & exceptions | `app/core/config.py`, `app/core/exceptions.py` |
+| DB engine/session | `app/db/session.py`, ORM models `app/db/models.py` |
+| Repositories | `app/repositories/*` (SQLAlchemy 2.x data access) |
+| Schemas & contracts | `app/schemas/*` (Pydantic v2, sensor contract v1.0) |
+| Services | `app/services/*` (business rules & transaction boundaries) |
 | Routes | `app/api/routes/*`, aggregated in `app/api/router.py` |
 | Migrations | `backend/alembic/` |
 
 ## Change log
 - **Phase 1** — foundation: health/readiness endpoints, CORS, env config, Alembic scaffold,
   frontend status card, Docker Compose + Docker-free dev DB.
+- **Phase 2** — core database & backend: 10 PostgreSQL ORM models, initial Alembic migration,
+  repositories, services, sensor contract v1.0, REST endpoints for patients, physiotherapists,
+  assignments, devices, sessions, transactional two-IMU batch ingestion, historical queries,
+  stored metrics/anomalies/predictions retrieval, and symptom reports. See
+  [database-schema.md](architecture/database-schema.md),
+  [sensor-data-contract-v1.md](architecture/sensor-data-contract-v1.md), and
+  [api-reference.md](api/api-reference.md).

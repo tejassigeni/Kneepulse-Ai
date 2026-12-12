@@ -1,13 +1,13 @@
 # DEVELOPMENT_STATUS
 
-_Last updated: 2026-12-12 — Phase 1 complete._
+_Last updated: 2026-12-12 — Phase 2 complete._
 
 ## Phase overview
 | Phase | Status |
 |-------|--------|
 | 1 Project foundation | ✅ Complete |
-| 2 Database & backend | ⏳ Next |
-| 3 Sensor simulator | Pending |
+| 2 Database & backend | ✅ Complete |
+| 3 Sensor simulator | ⏳ Next |
 | 4 Signal processing | Pending |
 | 5 AI/ML engine | Pending |
 | 6 Patient app | Pending |
@@ -15,40 +15,48 @@ _Last updated: 2026-12-12 — Phase 1 complete._
 | 8 Integration & testing | Pending |
 | 9 Hardware integration | Pending |
 
-## Completed features (Phase 1)
-- Single repo, uv workspace (`pyproject.toml`), Python 3.12 pinned (`.python-version`).
-- Backend: FastAPI app factory, layered `api/routes → services → db`, pydantic-settings config
-  from root `.env`, CORS, SQLAlchemy 2 engine/session (`DbSession` dependency).
-- Endpoints: `GET /api/v1/health`, `GET /api/v1/health/ready` (503 when DB is down).
-- Alembic scaffold wired to app settings and `Base.metadata` (no revisions yet).
-- Frontend: Vite + React 19 + TS + Tailwind v4 + Recharts installed; typed API client; live
-  System status card (Frontend/API/Database) polling the backend; env read from root `.env`.
-- Docker Compose: `db` (postgres:16) + `backend` (profile `full`) with `backend/Dockerfile`.
-- Docker-free dev DB: `tools/devdb` (pgserver) — starts real PostgreSQL 16 and syncs `.env`.
-- Docs: `README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`, `.env.example`.
+## Completed features (Phase 2)
+- **PostgreSQL ORM & Alembic Migration (`86b3ac29f658_initial_core_schema.py`)**:
+  - 10 models in `backend/app/db/models.py`: `Patient`, `Physiotherapist`,
+    `PatientPhysiotherapistAssignment`, `SensorDevice`, `RehabilitationSession`,
+    `RawSensorSample`, `ProcessedSessionMetric`, `AnomalyEvent`, `PredictionResult`,
+    `SymptomReport`.
+  - UUIDv4 primary keys, timezone-aware UTC timestamps, PostgreSQL `JSONB` metadata columns,
+    indexes, unique constraints, check constraints, `RESTRICT`/`CASCADE`/`SET NULL` FK rules,
+    and composite FKs preventing cross-patient anomaly/prediction links.
+- **Layered Backend Architecture (`backend/app/`)**:
+  - `schemas/`: Pydantic v2 request/response schemas and sensor-data contract `1.0`.
+  - `repositories/`: SQLAlchemy 2.x data-access repositories.
+  - `services/`: business rules, validation, cross-entity checks, and transactional batch
+    ingestion with idempotency `(session_id, sensor_segment, limb_side, sequence_number)` and
+    conflict rejection (`409 Conflict` without overwriting existing raw samples).
+  - `api/routes/`: versioned `/api/v1/` endpoints for patients, physiotherapists,
+    assignments, devices, rehabilitation sessions, two-IMU batch sample ingestion, paginated
+    sample history, stored metrics/anomalies/predictions retrieval, and symptom reports.
+  - `core/exceptions.py` & `main.py`: domain exception mapping and 2 MiB request-size guard.
+- **Documentation**:
+  - `README.md`, `docs/ARCHITECTURE.md`, `docs/architecture/database-schema.md`,
+    `docs/architecture/sensor-data-contract-v1.md`, `docs/api/api-reference.md`, `.env.example`.
 
 ## Tests performed (all executed and passing)
 | Test | Result |
 |------|--------|
-| Backend pytest (SQLite) — health, readiness, 503 on unreachable DB, CORS, config parsing | 6/6 pass |
-| Backend pytest against real PostgreSQL (pgserver) | 4/4 pass (pre-config tests) |
-| `ruff check` backend + tools | clean |
-| Frontend vitest — status card healthy / DB 503 / API unreachable | 3/3 pass |
-| `npm run build` (tsc + vite) | pass |
-| `npm run lint` (oxlint) | 0 errors, 1 warning (setState in polling effect — intentional) |
-| Live stack: uvicorn + vite + PostgreSQL; `/health`, `/health/ready` (dialect postgresql), CORS header for :5173, Vite injects `VITE_API_BASE_URL` | verified via HTTP |
+| Backend pytest (SQLite) — Phase 1 + Phase 2 CRUD, batch ingestion, idempotency, closed-session rejection, pagination, FK integrity, SQLite migration | 22 passed, 1 skipped (PG migration) |
+| Backend pytest (PostgreSQL 16 via `TEST_DATABASE_URL`) — all 23 tests including fresh PostgreSQL DB Alembic `upgrade head` / `downgrade base` & `JSONB` check | 23 passed |
+| `ruff check .` (backend) | clean (0 errors) |
+| Frontend (`npm test`, `npm run build`, `npm run lint`) | 3/3 tests pass, build pass, 0 lint errors |
+| Live running stack (`uvicorn :8000` + `vite :5173` + PostgreSQL) | `/api/v1/health/ready` ready (postgresql), `/api/v1/patients` 200 OK |
 
 ## Current issues / limitations
-- **Docker is not installed** on the dev machine → `docker-compose.yml` and `backend/Dockerfile`
-  are written but **not yet executed**. PostgreSQL was verified via `tools/devdb` instead.
-- uv's standalone installer failed TLS validation on this network; uv was installed via pip and
-  must run with `UV_SYSTEM_CERTS=1` (uv invoked as `python -m uv`).
-- Visual browser check of the dashboard not done (Chrome remote debugging unavailable); UI
-  behaviour covered by component tests and HTTP checks.
-- `pgserver` picks a dynamic port; `devdb.py` rewrites `DATABASE_URL` in `.env` on start.
+- **Authentication & RBAC not yet implemented**: deferred to a later milestone prior to handling
+  real patient data (clearly documented in `README.md` and `docs/api/api-reference.md`).
+- **Docker not installed on dev machine**: `docker-compose.yml` and `backend/Dockerfile` remain
+  unverified locally; PostgreSQL 16 verification ran via `tools/devdb/devdb.py`.
+- **Browser visual check not done**: Chrome remote debugging is not enabled; frontend
+  behaviour is covered by Vitest unit tests and Vite build/HTTP checks.
 
 ## Next implementation task
-**Phase 2:** SQLAlchemy models (patients, physiotherapists, sensor devices, sessions, raw sensor
-samples, processed metrics, anomaly events, predictions), versioned sensor-data contract,
-first Alembic migration, Pydantic schemas, CRUD/ingestion/history APIs with validation and
-error handling, tests against SQLite and PostgreSQL.
+**Phase 3 — Sensor Simulator:** Build an independent Python two-IMU simulator generating
+realistic seated knee flexion/extension accelerometer & gyroscope streams (thigh + shank,
+normal and modified movement patterns, varying speed/ROM/consistency) and streaming to
+`POST /api/v1/sessions/{id}/samples/batch` via sensor-data contract `v1.0`.

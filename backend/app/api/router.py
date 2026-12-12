@@ -1,6 +1,24 @@
 from fastapi import APIRouter
 
-from app.api.routes import health
+from app.api.routes import (
+    analytics,
+    assignments,
+    devices,
+    health,
+    patients,
+    physiotherapists,
+    samples,
+    sessions,
+    symptoms,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(patients.router)
+api_router.include_router(physiotherapists.router)
+api_router.include_router(assignments.router)
+api_router.include_router(devices.router)
+api_router.include_router(sessions.router)
+api_router.include_router(samples.router)
+api_router.include_router(analytics.router)
+api_router.include_router(symptoms.router)

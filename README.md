@@ -4,71 +4,84 @@ Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → 
 → signal processing → personalised ML → patient & physiotherapist dashboards.
 
 > **Status:** software-first development using simulated data. Not a medical device and not
-> clinically validated. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+> clinically validated. Authentication/RBAC is deferred to a later milestone. See
+> [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
 ## Repository layout (modular monolith, single repo)
 
 | Path | Purpose |
 |------|---------|
-| `backend/` | FastAPI app (`app/api` routes → `app/services` logic → `app/db` persistence), Alembic migrations |
+| `backend/` | FastAPI app (`api/routes` → `services` → `repositories` → `db`), Alembic migrations |
 | `frontend/` | React + TypeScript + Vite + Tailwind + Recharts |
-| `tools/devdb/` | Optional Docker-free local PostgreSQL (pgserver) |
-| `docs/` | Architecture & API contract docs |
-| *(later)* `contracts/`, `simulator/`, `processing/`, `ml/`, `firmware/` | Added in phases 2–9 |
+| `tools/devdb/` | Optional Docker-free local PostgreSQL (`pgserver`) |
+| `docs/` | Architecture, database schema, sensor contract v1.0, and API reference |
+| *(later)* `simulator/`, `processing/`, `ml/`, `firmware/` | Added in phases 3–9 |
 
-## Prerequisites
+## Prerequisites (Windows PowerShell)
 
-- Python ≥ 3.12 managed by **uv** (`pip install uv` or the official installer)
+- Python ≥ 3.12 managed by **uv** (if the standalone installer fails TLS validation, install via `python -m pip install --user uv` and run `python -m uv`)
 - Node.js ≥ 20 + npm
 - PostgreSQL 16 via **Docker Compose** (preferred) *or* `tools/devdb` (no Docker)
 
-> If your network intercepts TLS, set `UV_SYSTEM_CERTS=1` so uv uses the OS certificate store.
+> If your network intercepts TLS, set `$env:UV_SYSTEM_CERTS="1"` before running `uv`.
 
-## Setup
+## Setup (Windows PowerShell)
 
 ```powershell
-copy .env.example .env               # all config lives in the root .env
-uv sync --all-packages               # creates .venv with backend + tools
+Copy-Item .env.example .env
+$env:UV_SYSTEM_CERTS="1"
+python -m uv sync --all-packages
 cd frontend; npm install; cd ..
 ```
 
 ### Database — option A: Docker Compose (preferred)
 ```powershell
-docker compose up -d db              # PostgreSQL on localhost:5432 (matches .env.example)
+docker compose up -d db              # PostgreSQL on localhost:5432
 ```
 
-### Database — option B: no Docker
+### Database — option B: no Docker (`tools/devdb`)
 ```powershell
-uv run --package kneepulse-devdb python tools/devdb/devdb.py
+python -m uv run --package kneepulse-devdb python tools/devdb/devdb.py
 ```
-Starts PostgreSQL from `./.devdb` and rewrites `DATABASE_URL` in `.env` (the port is chosen
-dynamically). Keep the terminal open.
+Starts PostgreSQL 16 from `./.devdb` and updates `DATABASE_URL` in `.env` (keep this terminal open).
+
+### Apply Database Migrations
+```powershell
+cd backend
+python -m uv run alembic upgrade head
+cd ..
+```
 
 ## Run
 
 ```powershell
-# terminal 1 — backend (http://localhost:8000, docs at /api/v1/docs)
-cd backend; uv run uvicorn app.main:app --reload --port 8000
+# Terminal 1 — backend (http://localhost:8000, Swagger docs at /api/v1/docs)
+cd backend; python -m uv run uvicorn app.main:app --reload --port 8000
 
-# terminal 2 — frontend (http://localhost:5173)
+# Terminal 2 — frontend (http://localhost:5173)
 cd frontend; npm run dev
 ```
 
-The home page shows a live **System status** card (Frontend / API / Database).
-
-## Tests
+## Tests & Linting
 
 ```powershell
-cd backend; uv run pytest                     # uses isolated SQLite by default
-$env:TEST_DATABASE_URL="postgresql+psycopg://..."; uv run pytest   # against real PostgreSQL
+# Backend unit tests (isolated SQLite)
+cd backend; python -m uv run pytest tests -v
+
+# Backend full integration tests (real PostgreSQL, including fresh DB migration test)
+$env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse"
+cd backend; python -m uv run pytest tests -v
+
+# Backend lint
+cd backend; python -m uv run ruff check .
+
+# Frontend tests, build, lint
 cd frontend; npm test; npm run build; npm run lint
 ```
 
-## API (Phase 1)
+## Documentation
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/v1/health` | Liveness: service, version, environment |
-| GET | `/api/v1/health/ready` | Readiness: DB connectivity; **503** if DB unreachable |
-
-Full contracts: [docs/API.md](docs/API.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- [Database Schema & ER Diagram](docs/architecture/database-schema.md)
+- [Sensor Data Contract v1.0](docs/architecture/sensor-data-contract-v1.md)
+- [API Reference (`/api/v1`)](docs/api/api-reference.md)
+- [Architecture Overview](docs/ARCHITECTURE.md)
