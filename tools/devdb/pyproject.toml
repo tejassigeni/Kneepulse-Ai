@@ -1,0 +1,9 @@
+[project]
+name = "kneepulse-devdb"
+version = "0.1.0"
+description = "Docker-free local PostgreSQL for development (wraps pgserver). Optional."
+requires-python = ">=3.12,<3.13"
+dependencies = ["pgserver>=0.1.4", "psycopg[binary]>=3.2"]
+
+[tool.uv]
+package = false
