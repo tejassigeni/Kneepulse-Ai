@@ -2,8 +2,10 @@
 
 Version: `1.0`  
 Schema identifier: `schema_version = "1.0"`  
-Producers: Python Sensor Simulator (Phase 3), Recorded Datasets, ESP32 Dual-IMU Firmware (Phase 9).  
+Producers: `sensor_simulator` (Phase 3, `data_source="simulator"`), Recorded Datasets (`"recorded_dataset"`), ESP32 Dual-IMU Firmware (Phase 9, `"esp32"`).  
 Consumer: `POST /api/v1/sessions/{session_id}/samples/batch`
+
+> **Simulated vs Physical Data:** Samples produced by `sensor_simulator` always set `data_source = "simulator"` and include `data_kind = "simulated"` in local export metadata; they must never be presented as real patient measurements.
 
 ## Design Principles
 - One shared, versioned JSON contract so simulated streams, recorded datasets, and physical ESP32 hardware are interchangeable without changing backend ingestion or storage.

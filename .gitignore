@@ -21,6 +21,7 @@ frontend/dist/
 *.db
 data/raw/*
 !data/raw/.gitkeep
+data/simulated/
 
 # OS / editor
 .DS_Store

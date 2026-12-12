@@ -1,7 +1,7 @@
 # KneePulse AI - uv workspace root (virtual; no package of its own).
 # Each Python module (backend, processing, ml, simulator) is an independent member.
 [tool.uv.workspace]
-members = ["backend", "tools/devdb"]
+members = ["backend", "tools/devdb", "sensor_simulator"]
 
 [tool.uv]
 package = false

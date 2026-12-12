@@ -14,8 +14,9 @@ Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → 
 | `backend/` | FastAPI app (`api/routes` → `services` → `repositories` → `db`), Alembic migrations |
 | `frontend/` | React + TypeScript + Vite + Tailwind + Recharts |
 | `tools/devdb/` | Optional Docker-free local PostgreSQL (`pgserver`) |
-| `docs/` | Architecture, database schema, sensor contract v1.0, and API reference |
-| *(later)* `simulator/`, `processing/`, `ml/`, `firmware/` | Added in phases 3–9 |
+| `sensor_simulator/` | Two-IMU (thigh + shank) simulator, 7 scenarios, CSV/JSON/plot exporters, API client & CLI |
+| `docs/` | Architecture, database schema, sensor contract v1.0, API reference, simulator testing |
+| *(later)* `processing/`, `ml/`, `firmware/` | Added in phases 4–9 |
 
 ## Prerequisites (Windows PowerShell)
 
@@ -72,11 +73,23 @@ cd backend; python -m uv run pytest tests -v
 $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse"
 cd backend; python -m uv run pytest tests -v
 
-# Backend lint
-cd backend; python -m uv run ruff check .
+# Backend + Simulator lint
+python -m uv run ruff check backend sensor_simulator
+
+# Simulator tests (including PostgreSQL E2E)
+$env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse_test"
+python -m uv run pytest sensor_simulator/tests -v
 
 # Frontend tests, build, lint
 cd frontend; npm test; npm run build; npm run lint
+```
+
+## Sensor Simulator Quickstart
+
+```powershell
+python -m uv run python -m sensor_simulator scenarios
+python -m uv run python -m sensor_simulator run --scenario normal --repetitions 5 --sampling-rate 50 --output csv
+python -m uv run python -m sensor_simulator run --scenario normal --repetitions 5 --sampling-rate 50 --send-to-api
 ```
 
 ## Documentation
@@ -84,4 +97,5 @@ cd frontend; npm test; npm run build; npm run lint
 - [Database Schema & ER Diagram](docs/architecture/database-schema.md)
 - [Sensor Data Contract v1.0](docs/architecture/sensor-data-contract-v1.md)
 - [API Reference (`/api/v1`)](docs/api/api-reference.md)
+- [Simulator Testing Guide](docs/testing/simulator-testing.md)
 - [Architecture Overview](docs/ARCHITECTURE.md)
