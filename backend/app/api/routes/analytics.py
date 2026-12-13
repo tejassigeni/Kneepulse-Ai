@@ -6,13 +6,19 @@ from fastapi import APIRouter, Query
 from app.db.session import DbSession
 from app.schemas.analytics import (
     AnomalyEventRead,
+    AnomalyReviewUpdate,
+    PatientBaselineResponse,
+    PredictionGenerationResponse,
     PredictionResultRead,
     ProcessedMetricRead,
+    SessionAnomalyAnalysisResponse,
+    SessionComparisonResponse,
     SessionProcessRequest,
     SessionProcessResponse,
 )
 from app.schemas.common import AnomalySeverity, PaginatedResponse, ReviewStatus
 from app.services.analytics_service import AnalyticsService
+from app.services.ml_service import MLService
 from app.services.processing_service import ProcessingService
 
 router = APIRouter(tags=["analytics"])
@@ -71,3 +77,45 @@ def list_patient_predictions(
         session_id=session_id,
     )
     return PaginatedResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/patients/{patient_id}/baseline", response_model=PatientBaselineResponse)
+def get_patient_baseline(patient_id: uuid.UUID, db: DbSession) -> PatientBaselineResponse:
+    return MLService(db).get_patient_baseline(patient_id)
+
+
+@router.post(
+    "/sessions/{session_id}/anomalies/detect",
+    response_model=SessionAnomalyAnalysisResponse,
+)
+def detect_session_anomalies(
+    session_id: uuid.UUID, db: DbSession
+) -> SessionAnomalyAnalysisResponse:
+    return MLService(db).detect_session_anomalies(session_id)
+
+
+@router.patch("/anomalies/{anomaly_id}/review", response_model=AnomalyEventRead)
+def review_anomaly(
+    anomaly_id: uuid.UUID, payload: AnomalyReviewUpdate, db: DbSession
+) -> AnomalyEventRead:
+    return MLService(db).update_anomaly_review(anomaly_id, payload.review_status)
+
+
+@router.get(
+    "/sessions/{session_a_id}/compare/{session_b_id}",
+    response_model=SessionComparisonResponse,
+)
+def compare_sessions(
+    session_a_id: uuid.UUID, session_b_id: uuid.UUID, db: DbSession
+) -> SessionComparisonResponse:
+    return MLService(db).compare_two_sessions(session_a_id, session_b_id)
+
+
+@router.post(
+    "/patients/{patient_id}/predictions/generate",
+    response_model=PredictionGenerationResponse,
+)
+def generate_patient_predictions(
+    patient_id: uuid.UUID, db: DbSession
+) -> PredictionGenerationResponse:
+    return MLService(db).generate_patient_predictions(patient_id)

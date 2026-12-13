@@ -16,8 +16,9 @@ Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → 
 | `tools/devdb/` | Optional Docker-free local PostgreSQL (`pgserver`) |
 | `sensor_simulator/` | Two-IMU (thigh + shank) simulator, 7 scenarios, CSV/JSON/plot exporters, API client & CLI |
 | `processing/` | Independent signal processing (`kneepulse-processing`): validation, filtering, calibration, orientation, ROM & rep metrics |
-| `docs/` | Architecture, database schema, sensor contract v1.0, signal processing, API reference, simulator testing |
-| *(later)* `ml/`, `firmware/` | Added in phases 5–9 |
+| `ml/` | Independent AI/ML (`kneepulse-ml`): personalised baselines, anomaly detection, classification, experimental prediction |
+| `docs/` | Architecture, database schema, sensor contract v1.0, signal processing, ML engine, API reference, simulator testing |
+| *(later)* `firmware/` | Added in Phase 9 |
 
 ## Prerequisites (Windows PowerShell)
 
@@ -74,12 +75,12 @@ cd backend; python -m uv run pytest tests -v
 $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse"
 cd backend; python -m uv run pytest tests -v
 
-# Backend + Simulator + Processing lint
-python -m uv run ruff check backend sensor_simulator processing tools
+# Backend + Simulator + Processing + ML lint
+python -m uv run ruff check backend sensor_simulator processing ml tools
 
-# Simulator & Processing tests (including PostgreSQL E2E)
+# Simulator, Processing & ML tests (including PostgreSQL E2E)
 $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse_test"
-python -m uv run pytest sensor_simulator/tests processing/tests -v
+python -m uv run pytest sensor_simulator/tests processing/tests ml/tests -v
 
 # Frontend tests, build, lint
 cd frontend; npm test; npm run build; npm run lint
@@ -98,6 +99,7 @@ python -m uv run python -m sensor_simulator run --scenario normal --repetitions 
 - [Database Schema & ER Diagram](docs/architecture/database-schema.md)
 - [Sensor Data Contract v1.0](docs/architecture/sensor-data-contract-v1.md)
 - [Signal Processing Architecture](docs/architecture/signal-processing.md)
+- [AI/ML Engine Architecture](docs/architecture/ml-engine.md)
 - [API Reference (`/api/v1`)](docs/api/api-reference.md)
 - [Simulator Testing Guide](docs/testing/simulator-testing.md)
 - [Architecture Overview](docs/ARCHITECTURE.md)

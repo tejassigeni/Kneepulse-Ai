@@ -12,10 +12,12 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "alembic>=1.13",
     "kneepulse-processing",
+    "kneepulse-ml",
 ]
 
 [tool.uv.sources]
 kneepulse-processing = { workspace = true }
+kneepulse-ml = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

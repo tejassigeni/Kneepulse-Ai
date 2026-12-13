@@ -74,3 +74,41 @@ class SessionProcessResponse(BaseModel):
     repetitions: list[dict[str, Any]]
     summary_metrics: dict[str, float]
     metrics: list[ProcessedMetricRead]
+
+
+class PatientBaselineResponse(BaseModel):
+    patient_id: uuid.UUID
+    baseline_version: str
+    session_count: int
+    is_established: bool
+    min_sessions_required: int
+    features: dict[str, Any]
+
+
+class SessionAnomalyAnalysisResponse(BaseModel):
+    session_id: uuid.UUID
+    patient_id: uuid.UUID
+    baseline_version: str
+    baseline_established: bool
+    anomalies_detected: int
+    anomalies: list[AnomalyEventRead]
+
+
+class AnomalyReviewUpdate(BaseModel):
+    review_status: ReviewStatus
+
+
+class SessionComparisonResponse(BaseModel):
+    session_a_id: uuid.UUID
+    session_b_id: uuid.UUID
+    patient_id: uuid.UUID
+    deltas: list[dict[str, Any]]
+    summary: dict[str, Any]
+
+
+class PredictionGenerationResponse(BaseModel):
+    patient_id: uuid.UUID
+    latest_session_id: uuid.UUID
+    validation_status: ValidationStatus
+    disclaimer: str
+    predictions: list[PredictionResultRead]

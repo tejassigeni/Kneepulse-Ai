@@ -52,3 +52,7 @@ flowchart LR
   knee-angle estimation, repetition detection & session metrics, benchmark suite, and
   `POST /api/v1/sessions/{id}/process` persistence. See
   [signal-processing.md](architecture/signal-processing.md).
+- **Phase 5** — AI/ML engine: `ml/` independent package (`kneepulse-ml`) with personalised
+  baseline engine, movement anomaly detection & session comparison, grouped-CV movement
+  classification, experimental next-session prediction, and backend `MLService` + endpoints. See
+  [ml-engine.md](architecture/ml-engine.md).

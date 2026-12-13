@@ -4,6 +4,7 @@ WORKDIR /srv
 COPY pyproject.toml uv.lock .python-version ./
 COPY backend ./backend
 COPY processing ./processing
+COPY ml ./ml
 COPY sensor_simulator ./sensor_simulator
 COPY tools ./tools
 RUN uv sync --frozen --no-dev --package kneepulse-backend

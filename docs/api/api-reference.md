@@ -147,7 +147,12 @@ Returns `SessionProcessResponse` with `validation`, `thigh_calibration`, `shank_
 
 - `GET /sessions/{id}/metrics` → `200 OK` | `404` (`list[ProcessedMetricRead]`)
 - `GET /patients/{id}/anomalies?limit=50&offset=0&session_id=...&severity=...&review_status=...` → `200 OK` | `404`
+- `POST /sessions/{id}/anomalies/detect` → `200 OK` | `404` | `422` (evaluates session against prior patient baseline and persists `AnomalyEvent` rows)
+- `PATCH /anomalies/{anomaly_id}/review` → `200 OK` | `404` (`{ "review_status": "unreviewed|acknowledged|confirmed|dismissed" }`)
+- `GET /patients/{id}/baseline` → `200 OK` | `404` (`PatientBaselineResponse`)
+- `GET /sessions/{session_a_id}/compare/{session_b_id}` → `200 OK` | `404` | `409` | `422`
 - `GET /patients/{id}/predictions?limit=50&offset=0&session_id=...` → `200 OK` | `404`
+- `POST /patients/{id}/predictions/generate` → `200 OK` | `404` | `422` (generates and persists **experimental** next-session ROM & consistency predictions with `validation_status="experimental"` and disclaimer)
 
 ### `POST /sessions/{id}/symptoms` → `201 Created`
 ```json
