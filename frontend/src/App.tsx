@@ -1,32 +1,39 @@
-import { SystemStatusCard } from './components/SystemStatusCard'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AppLayout } from './components/AppLayout'
+import { usePatientDashboard } from './hooks/usePatientDashboard'
+import { PatientOverviewPage } from './pages/PatientOverviewPage'
+import { PatientProfilePage } from './pages/PatientProfilePage'
+import { PatientSessionsPage } from './pages/PatientSessionsPage'
+
+export function AppRoutes() {
+  const state = usePatientDashboard()
+
+  return (
+    <AppLayout
+      patients={state.patients}
+      selectedPatientId={state.selectedPatientId}
+      onSelectPatient={state.setSelectedPatientId}
+      onRefresh={() => void state.refreshAll()}
+      loading={state.loading}
+      error={state.error}
+      actionMessage={state.actionMessage}
+      onClearMessages={state.clearMessages}
+    >
+      <Routes>
+        <Route path="/" element={<Navigate to="/patient" replace />} />
+        <Route path="/patient" element={<PatientOverviewPage state={state} />} />
+        <Route path="/patient/sessions" element={<PatientSessionsPage state={state} />} />
+        <Route path="/patient/profile" element={<PatientProfilePage state={state} />} />
+        <Route path="*" element={<Navigate to="/patient" replace />} />
+      </Routes>
+    </AppLayout>
+  )
+}
 
 export default function App() {
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 font-bold text-white">
-              K
-            </div>
-            <span className="text-lg font-semibold">
-              KneePulse <span className="text-brand-600">AI</span>
-            </span>
-          </div>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">
-            Development build · not for clinical use
-          </span>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-6 py-10">
-        <h1 className="text-2xl font-bold">Knee rehabilitation monitoring</h1>
-        <p className="mt-1 text-slate-500">
-          Patient and physiotherapist dashboards will appear here in later phases.
-        </p>
-        <div className="mt-8 max-w-lg">
-          <SystemStatusCard />
-        </div>
-      </main>
-    </div>
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   )
 }

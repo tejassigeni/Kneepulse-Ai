@@ -12,7 +12,7 @@ Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → 
 | Path | Purpose |
 |------|---------|
 | `backend/` | FastAPI app (`api/routes` → `services` → `repositories` → `db`), Alembic migrations |
-| `frontend/` | React + TypeScript + Vite + Tailwind + Recharts |
+| `frontend/` | React 19 + TypeScript + Vite + Tailwind + Recharts (`Patient Portal` at `/patient/*`) |
 | `tools/devdb/` | Optional Docker-free local PostgreSQL (`pgserver`) |
 | `sensor_simulator/` | Two-IMU (thigh + shank) simulator, 7 scenarios, CSV/JSON/plot exporters, API client & CLI |
 | `processing/` | Independent signal processing (`kneepulse-processing`): validation, filtering, calibration, orientation, ROM & rep metrics |
@@ -64,6 +64,11 @@ cd backend; python -m uv run uvicorn app.main:app --reload --port 8000
 # Terminal 2 — frontend (http://localhost:5173)
 cd frontend; npm run dev
 ```
+
+### Patient Portal (`/patient`)
+- **Overview (`/patient`)**: KPI summary cards, recovery & consistency trend chart, experimental next-session outlook, latest ROM visualisation, and movement deviation alerts.
+- **Sessions & Reports (`/patient/sessions`)**: exercise session history, movement metrics, per-repetition ROM chart & table, deviation alerts, symptom logging, JSON export, and printable reports.
+- **Profile & System (`/patient/profile`)**: editable patient profile, assigned physiotherapists, personalised movement baseline table, and live API/DB system status.
 
 ## Tests & Linting
 

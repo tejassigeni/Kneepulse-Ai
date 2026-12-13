@@ -56,3 +56,7 @@ flowchart LR
   baseline engine, movement anomaly detection & session comparison, grouped-CV movement
   classification, experimental next-session prediction, and backend `MLService` + endpoints. See
   [ml-engine.md](architecture/ml-engine.md).
+- **Phase 6** — Patient application: React + TypeScript + Recharts patient portal (`/patient`,
+  `/patient/sessions`, `/patient/profile`) consuming live `/api/v1/` endpoints for profile,
+  care team, KPIs, ROM/recovery charts, session reports, symptom logging, deviation alerts, and
+  clearly labelled experimental forecasts.

@@ -12,3 +12,15 @@
 body {
   @apply bg-slate-50 text-slate-800 antialiased;
 }
+
+@media print {
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+}
