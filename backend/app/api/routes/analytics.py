@@ -8,9 +8,12 @@ from app.schemas.analytics import (
     AnomalyEventRead,
     PredictionResultRead,
     ProcessedMetricRead,
+    SessionProcessRequest,
+    SessionProcessResponse,
 )
 from app.schemas.common import AnomalySeverity, PaginatedResponse, ReviewStatus
 from app.services.analytics_service import AnalyticsService
+from app.services.processing_service import ProcessingService
 
 router = APIRouter(tags=["analytics"])
 
@@ -18,6 +21,15 @@ router = APIRouter(tags=["analytics"])
 @router.get("/sessions/{session_id}/metrics", response_model=list[ProcessedMetricRead])
 def list_session_metrics(session_id: uuid.UUID, db: DbSession) -> list[ProcessedMetricRead]:
     return AnalyticsService(db).list_session_metrics(session_id)
+
+
+@router.post("/sessions/{session_id}/process", response_model=SessionProcessResponse)
+def process_session_samples(
+    session_id: uuid.UUID,
+    db: DbSession,
+    payload: SessionProcessRequest | None = None,
+) -> SessionProcessResponse:
+    return ProcessingService(db).process_session(session_id, payload)
 
 
 @router.get("/patients/{patient_id}/anomalies", response_model=PaginatedResponse[AnomalyEventRead])

@@ -4,9 +4,15 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
-from app.schemas.common import AnomalySeverity, ORMModel, ReviewStatus, ValidationStatus
+from app.schemas.common import (
+    AnomalySeverity,
+    LimbSide,
+    ORMModel,
+    ReviewStatus,
+    ValidationStatus,
+)
 
 
 class ProcessedMetricRead(ORMModel):
@@ -50,3 +56,21 @@ class PredictionResultRead(ORMModel):
     generated_at: datetime
     input_summary: dict[str, Any]
     validation_status: ValidationStatus
+
+
+class SessionProcessRequest(BaseModel):
+    limb_side: LimbSide | None = None
+    lowpass_cutoff_hz: float | None = Field(default=None, gt=0.5, le=50.0)
+    reference_knee_angle_deg: float | None = Field(default=None, ge=-10.0, le=150.0)
+
+
+class SessionProcessResponse(BaseModel):
+    session_id: uuid.UUID
+    limb_side: LimbSide
+    algorithm_version: str
+    validation: dict[str, Any]
+    thigh_calibration: dict[str, Any]
+    shank_calibration: dict[str, Any]
+    repetitions: list[dict[str, Any]]
+    summary_metrics: dict[str, float]
+    metrics: list[ProcessedMetricRead]

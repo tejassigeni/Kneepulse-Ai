@@ -87,3 +87,19 @@ class SensorSampleRepository:
         )
         items = list(self.db.scalars(stmt).all())
         return items, total
+
+    def list_all_for_session(
+        self,
+        session_id: uuid.UUID,
+        *,
+        limb_side: str | None = None,
+    ) -> list[RawSensorSample]:
+        stmt = select(RawSensorSample).where(RawSensorSample.session_id == session_id)
+        if limb_side is not None:
+            stmt = stmt.where(RawSensorSample.limb_side == limb_side)
+        stmt = stmt.order_by(
+            RawSensorSample.device_timestamp_ms.asc(),
+            RawSensorSample.sequence_number.asc(),
+            RawSensorSample.sensor_segment.asc(),
+        )
+        return list(self.db.scalars(stmt).all())

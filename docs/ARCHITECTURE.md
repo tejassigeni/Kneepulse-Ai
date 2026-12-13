@@ -45,3 +45,10 @@ flowchart LR
   [database-schema.md](architecture/database-schema.md),
   [sensor-data-contract-v1.md](architecture/sensor-data-contract-v1.md), and
   [api-reference.md](api/api-reference.md).
+- **Phase 3** — sensor simulator: `sensor_simulator/` two-IMU engine, 7 engineering scenarios,
+  CSV/JSON/Matplotlib exporters, `BackendClient` & CLI.
+- **Phase 4** — signal processing: `processing/` independent package (`kneepulse-processing`)
+  with raw validation, Butterworth filtering, static calibration, adaptive complementary filter
+  knee-angle estimation, repetition detection & session metrics, benchmark suite, and
+  `POST /api/v1/sessions/{id}/process` persistence. See
+  [signal-processing.md](architecture/signal-processing.md).

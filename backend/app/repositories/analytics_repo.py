@@ -1,8 +1,8 @@
-"""Read-only repository for stored metrics, anomaly events, and prediction results."""
+"""Repository for processed session metrics, anomaly events, and prediction results."""
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import AnomalyEvent, PredictionResult, ProcessedSessionMetric
@@ -22,6 +22,15 @@ class AnalyticsRepository:
             )
         )
         return list(self.db.scalars(stmt).all())
+
+    def replace_session_metrics(
+        self, session_id: uuid.UUID, metrics: list[ProcessedSessionMetric]
+    ) -> list[ProcessedSessionMetric]:
+        self.db.execute(
+            delete(ProcessedSessionMetric).where(ProcessedSessionMetric.session_id == session_id)
+        )
+        self.db.add_all(metrics)
+        return metrics
 
     def list_patient_anomalies(
         self,

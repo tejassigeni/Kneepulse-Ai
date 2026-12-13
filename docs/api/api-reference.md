@@ -124,10 +124,26 @@ Query parameters: `limit` (1–1000, default 100), `offset` (default 0), `sensor
 
 ---
 
-## Analytics, Anomalies, Predictions & Symptoms
+## Analytics, Processing, Anomalies, Predictions & Symptoms
 
-> Analytics and ML endpoints return stored database records only; no processing or prediction
-> generation occurs in Phase 2.
+> Anomaly detection and predictive ML endpoints remain read-only stored-record queries in Phase 4.
+> Signal processing (`POST /sessions/{id}/process`) computes kinematic & repetition metrics from
+> immutable `raw_sensor_samples` and persists them into `processed_session_metrics`.
+
+### `POST /sessions/{id}/process` → `200 OK` | `404` | `422`
+Runs the `kneepulse-processing` pipeline (`0.1.0`) for the session's `affected_limb` (or optional
+override), replacing any prior `processed_session_metrics` rows for that session. Request body is
+optional:
+```json
+// Optional Request Body
+{
+  "limb_side": "right",
+  "lowpass_cutoff_hz": 6.0,
+  "reference_knee_angle_deg": 90.0
+}
+```
+Returns `SessionProcessResponse` with `validation`, `thigh_calibration`, `shank_calibration`,
+`repetitions` (per-rep ROM/speed/duration/pause details), `summary_metrics`, and persisted `metrics`.
 
 - `GET /sessions/{id}/metrics` → `200 OK` | `404` (`list[ProcessedMetricRead]`)
 - `GET /patients/{id}/anomalies?limit=50&offset=0&session_id=...&severity=...&review_status=...` → `200 OK` | `404`

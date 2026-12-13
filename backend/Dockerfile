@@ -3,6 +3,8 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 WORKDIR /srv
 COPY pyproject.toml uv.lock .python-version ./
 COPY backend ./backend
+COPY processing ./processing
+COPY sensor_simulator ./sensor_simulator
 COPY tools ./tools
 RUN uv sync --frozen --no-dev --package kneepulse-backend
 WORKDIR /srv/backend

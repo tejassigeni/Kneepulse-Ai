@@ -15,8 +15,9 @@ Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → 
 | `frontend/` | React + TypeScript + Vite + Tailwind + Recharts |
 | `tools/devdb/` | Optional Docker-free local PostgreSQL (`pgserver`) |
 | `sensor_simulator/` | Two-IMU (thigh + shank) simulator, 7 scenarios, CSV/JSON/plot exporters, API client & CLI |
-| `docs/` | Architecture, database schema, sensor contract v1.0, API reference, simulator testing |
-| *(later)* `processing/`, `ml/`, `firmware/` | Added in phases 4–9 |
+| `processing/` | Independent signal processing (`kneepulse-processing`): validation, filtering, calibration, orientation, ROM & rep metrics |
+| `docs/` | Architecture, database schema, sensor contract v1.0, signal processing, API reference, simulator testing |
+| *(later)* `ml/`, `firmware/` | Added in phases 5–9 |
 
 ## Prerequisites (Windows PowerShell)
 
@@ -73,12 +74,12 @@ cd backend; python -m uv run pytest tests -v
 $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse"
 cd backend; python -m uv run pytest tests -v
 
-# Backend + Simulator lint
-python -m uv run ruff check backend sensor_simulator
+# Backend + Simulator + Processing lint
+python -m uv run ruff check backend sensor_simulator processing tools
 
-# Simulator tests (including PostgreSQL E2E)
+# Simulator & Processing tests (including PostgreSQL E2E)
 $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse_test"
-python -m uv run pytest sensor_simulator/tests -v
+python -m uv run pytest sensor_simulator/tests processing/tests -v
 
 # Frontend tests, build, lint
 cd frontend; npm test; npm run build; npm run lint
@@ -96,6 +97,7 @@ python -m uv run python -m sensor_simulator run --scenario normal --repetitions 
 
 - [Database Schema & ER Diagram](docs/architecture/database-schema.md)
 - [Sensor Data Contract v1.0](docs/architecture/sensor-data-contract-v1.md)
+- [Signal Processing Architecture](docs/architecture/signal-processing.md)
 - [API Reference (`/api/v1`)](docs/api/api-reference.md)
 - [Simulator Testing Guide](docs/testing/simulator-testing.md)
 - [Architecture Overview](docs/ARCHITECTURE.md)
