@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { useSystemStatus } from '../hooks/useSystemStatus'
 import type { Patient } from '../lib/api'
 
@@ -124,12 +124,12 @@ export function AppLayout({
               Profile &amp; System
             </NavLink>
           </div>
-          <span
-            className="rounded-lg border border-dashed border-slate-200 px-3 py-1.5 text-xs text-slate-400"
-            title="Scheduled for Phase 7"
+          <Link
+            to="/physio"
+            className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
           >
-            Physiotherapist Portal · Phase 7
-          </span>
+            Physiotherapist Portal
+          </Link>
         </nav>
       </header>
 

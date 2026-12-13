@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     max_request_body_bytes: int = 2 * 1024 * 1024
     supported_sensor_schema_version: str = "1.0"
 
+    # Authentication & RBAC (Phase 7 development tokens; replace with IdP/OIDC before PHI)
+    auth_secret_key: str = "dev-kneepulse-insecure-secret-change-in-prod"
+    auth_token_ttl_minutes: int = 480
+    auth_enforce: bool = False
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, v: object) -> object:

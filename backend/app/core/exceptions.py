@@ -31,3 +31,13 @@ class SessionClosedError(DomainError):
 class ValidationDomainError(DomainError):
     status_code = 422
     error_code = "validation_error"
+
+
+class AuthenticationError(DomainError):
+    status_code = 401
+    error_code = "unauthorized"
+
+
+class AuthorizationError(DomainError):
+    status_code = 403
+    error_code = "forbidden"

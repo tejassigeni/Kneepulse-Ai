@@ -35,8 +35,16 @@ class PatientService:
             raise NotFoundError(f"Patient '{patient_id}' not found.")
         return patient
 
-    def list_patients(self, *, limit: int, offset: int) -> tuple[list[Patient], int]:
-        return self.repo.list_paginated(limit=limit, offset=offset)
+    def list_patients(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        allowed_patient_ids: list[uuid.UUID] | None = None,
+    ) -> tuple[list[Patient], int]:
+        return self.repo.list_paginated(
+            limit=limit, offset=offset, allowed_patient_ids=allowed_patient_ids
+        )
 
     def update_patient(self, patient_id: uuid.UUID, payload: PatientUpdate) -> Patient:
         patient = self.get_patient(patient_id)

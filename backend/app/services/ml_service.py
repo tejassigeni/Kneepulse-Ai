@@ -162,6 +162,12 @@ class MLService:
             anomalies=rows,
         )
 
+    def get_anomaly(self, anomaly_id: uuid.UUID) -> AnomalyEvent:
+        row = self.db.get(AnomalyEvent, anomaly_id)
+        if row is None:
+            raise NotFoundError(f"Anomaly event '{anomaly_id}' not found.")
+        return row
+
     def update_anomaly_review(self, anomaly_id: uuid.UUID, review_status: str) -> AnomalyEvent:
         row = self.analytics_repo.update_anomaly_review_status(anomaly_id, review_status)
         if row is None:

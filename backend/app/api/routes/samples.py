@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
+from app.core.security import CurrentPrincipal, assert_session_access
 from app.db.session import DbSession
 from app.schemas.common import AwareUTCDatetime, LimbSide, PaginatedResponse, SensorSegment
 from app.schemas.sensor import (
@@ -20,7 +21,9 @@ def ingest_sample_batch(
     session_id: uuid.UUID,
     payload: SensorSampleBatchIn,
     db: DbSession,
+    principal: CurrentPrincipal,
 ) -> SensorBatchIngestionResult:
+    assert_session_access(db, principal, session_id)
     return SensorIngestionService(db).ingest_batch(session_id, payload)
 
 
@@ -28,6 +31,7 @@ def ingest_sample_batch(
 def list_session_samples(
     session_id: uuid.UUID,
     db: DbSession,
+    principal: CurrentPrincipal,
     limit: Annotated[int, Query(ge=1, le=1000)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
     sensor_segment: SensorSegment | None = None,
@@ -37,6 +41,7 @@ def list_session_samples(
     captured_from: AwareUTCDatetime | None = None,
     captured_to: AwareUTCDatetime | None = None,
 ) -> PaginatedResponse[SensorSampleRead]:
+    assert_session_access(db, principal, session_id)
     items, total = SensorIngestionService(db).list_session_samples(
         session_id=session_id,
         limit=limit,

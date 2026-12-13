@@ -6,6 +6,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.schemas.common import AssignmentStatus, AwareUTCDatetime, ORMModel
+from app.schemas.patient import PatientRead
 from app.schemas.physiotherapist import PhysiotherapistRead
 
 
@@ -29,3 +30,10 @@ class PatientPhysiotherapistRead(ORMModel):
     assignment_status: AssignmentStatus
     assigned_at: datetime
     physiotherapist: PhysiotherapistRead
+
+
+class PhysiotherapistPatientRead(ORMModel):
+    assignment_id: uuid.UUID
+    assignment_status: AssignmentStatus
+    assigned_at: datetime
+    patient: PatientRead

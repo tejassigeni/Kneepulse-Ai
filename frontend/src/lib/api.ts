@@ -3,6 +3,16 @@
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
 
+let authToken: string | null = null
+
+export function setAuthToken(token: string | null): void {
+  authToken = token
+}
+
+export function getAuthToken(): string | null {
+  return authToken
+}
+
 export class ApiError extends Error {
   status: number
   body: unknown
@@ -16,7 +26,11 @@ export class ApiError extends Error {
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { Accept: 'application/json', ...(init?.headers ?? {}) },
+    headers: {
+      Accept: 'application/json',
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      ...(init?.headers ?? {}),
+    },
   })
   const body = await res.json().catch(() => null)
   if (!res.ok) {
@@ -220,6 +234,46 @@ export interface SymptomReportCreate {
   notes?: string | null
 }
 
+export type Role = 'patient' | 'physiotherapist' | 'admin'
+
+export interface TokenResponse {
+  access_token: string
+  token_type: string
+  role: Role
+  actor_id: string | null
+  expires_in_seconds: number
+}
+
+export interface PrincipalInfo {
+  role: Role
+  actor_id: string | null
+  subject: string
+  auth_enforced: boolean
+}
+
+export interface PhysiotherapistPatient {
+  assignment_id: string
+  assignment_status: 'active' | 'inactive' | 'completed'
+  assigned_at: string
+  patient: Patient
+}
+
+export interface SessionMetricDelta {
+  metric_name: string
+  session_a_value: number
+  session_b_value: number
+  delta: number
+  pct_change: number | null
+}
+
+export interface SessionComparison {
+  session_a_id: string
+  session_b_id: string
+  patient_id: string
+  deltas: SessionMetricDelta[]
+  summary: Record<string, unknown>
+}
+
 export const healthApi = {
   health: () => apiGet<HealthResponse>('/health'),
   readiness: async (): Promise<ReadinessResponse> => {
@@ -263,4 +317,24 @@ export const sessionsApi = {
   symptoms: (id: string) => apiGet<SymptomReport[]>(`/sessions/${id}/symptoms`),
   createSymptom: (id: string, payload: SymptomReportCreate) =>
     apiPost<SymptomReport>(`/sessions/${id}/symptoms`, payload),
+}
+
+export const authApi = {
+  issueToken: (role: Role, actorId?: string | null) =>
+    apiPost<TokenResponse>('/auth/token', { role, actor_id: actorId ?? null }),
+  me: () => apiGet<PrincipalInfo>('/auth/me'),
+}
+
+export const physiotherapistsApi = {
+  list: (limit = 100, offset = 0) =>
+    apiGet<PaginatedResponse<Physiotherapist>>(`/physiotherapists?limit=${limit}&offset=${offset}`),
+  get: (id: string) => apiGet<Physiotherapist>(`/physiotherapists/${id}`),
+  patients: (id: string) => apiGet<PhysiotherapistPatient[]>(`/physiotherapists/${id}/patients`),
+}
+
+export const analyticsApi = {
+  compareSessions: (sessionAId: string, sessionBId: string) =>
+    apiGet<SessionComparison>(`/sessions/${sessionAId}/compare/${sessionBId}`),
+  reviewAnomaly: (anomalyId: string, reviewStatus: AnomalyEvent['review_status']) =>
+    apiPatch<AnomalyEvent>(`/anomalies/${anomalyId}/review`, { review_status: reviewStatus }),
 }

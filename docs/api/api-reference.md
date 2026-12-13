@@ -16,6 +16,16 @@ Request schema validation errors return standard FastAPI `422 Unprocessable Enti
 
 ---
 
+## Authentication & RBAC (`/auth`)
+
+See [RBAC & Security Architecture](../architecture/rbac-security.md) for the full role matrix and
+`AUTH_ENFORCE` behaviour.
+
+- `POST /auth/token` → `200 OK` (`{ "role": "patient|physiotherapist|admin", "actor_id": "uuid|null" }`) — development Bearer token issuer
+- `GET /auth/me` → `200 OK` | `401` (`{ "role", "actor_id", "subject", "auth_enforced" }`)
+
+---
+
 ## Health
 
 - `GET /health` → `200 OK`
@@ -52,6 +62,7 @@ Request schema validation errors return standard FastAPI `422 Unprocessable Enti
 ```
 - `GET /physiotherapists?limit=50&offset=0` → `200 OK`
 - `GET /physiotherapists/{id}` → `200 OK` | `404`
+- `GET /physiotherapists/{id}/patients` → `200 OK` | `403` | `404` (`list[PhysiotherapistPatientRead]`) — physiotherapist caseload
 
 ### `POST /assignments` → `201 Created`
 ```json

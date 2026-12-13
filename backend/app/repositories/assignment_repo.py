@@ -35,3 +35,31 @@ class AssignmentRepository:
             .order_by(PatientPhysiotherapistAssignment.assigned_at.desc())
         )
         return list(self.db.scalars(stmt).all())
+
+    def has_active_assignment(
+        self, patient_id: uuid.UUID, physiotherapist_id: uuid.UUID
+    ) -> bool:
+        stmt = select(PatientPhysiotherapistAssignment.id).where(
+            PatientPhysiotherapistAssignment.patient_id == patient_id,
+            PatientPhysiotherapistAssignment.physiotherapist_id == physiotherapist_id,
+            PatientPhysiotherapistAssignment.status == "active",
+        )
+        return self.db.scalar(stmt) is not None
+
+    def list_active_patient_ids(self, physiotherapist_id: uuid.UUID) -> list[uuid.UUID]:
+        stmt = select(PatientPhysiotherapistAssignment.patient_id).where(
+            PatientPhysiotherapistAssignment.physiotherapist_id == physiotherapist_id,
+            PatientPhysiotherapistAssignment.status == "active",
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def list_for_physiotherapist(
+        self, physiotherapist_id: uuid.UUID
+    ) -> list[PatientPhysiotherapistAssignment]:
+        stmt = (
+            select(PatientPhysiotherapistAssignment)
+            .options(joinedload(PatientPhysiotherapistAssignment.patient))
+            .where(PatientPhysiotherapistAssignment.physiotherapist_id == physiotherapist_id)
+            .order_by(PatientPhysiotherapistAssignment.assigned_at.desc())
+        )
+        return list(self.db.scalars(stmt).all())

@@ -51,3 +51,10 @@ class AssignmentService:
         if self.patient_repo.get_by_id(patient_id) is None:
             raise NotFoundError(f"Patient '{patient_id}' not found.")
         return self.repo.list_for_patient(patient_id)
+
+    def list_physiotherapist_patients(
+        self, physiotherapist_id: uuid.UUID
+    ) -> list[PatientPhysiotherapistAssignment]:
+        if self.physio_repo.get_by_id(physiotherapist_id) is None:
+            raise NotFoundError(f"Physiotherapist '{physiotherapist_id}' not found.")
+        return self.repo.list_for_physiotherapist(physiotherapist_id)

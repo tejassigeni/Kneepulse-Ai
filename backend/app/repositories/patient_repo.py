@@ -23,11 +23,24 @@ class PatientRepository:
         stmt = select(Patient).where(Patient.patient_code == patient_code)
         return self.db.scalar(stmt)
 
-    def list_paginated(self, *, limit: int, offset: int) -> tuple[list[Patient], int]:
-        total = self.db.scalar(select(func.count()).select_from(Patient)) or 0
+    def list_paginated(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        allowed_patient_ids: list[uuid.UUID] | None = None,
+    ) -> tuple[list[Patient], int]:
+        base = select(Patient)
+        count_stmt = select(func.count()).select_from(Patient)
+        if allowed_patient_ids is not None:
+            if not allowed_patient_ids:
+                return [], 0
+            base = base.where(Patient.id.in_(allowed_patient_ids))
+            count_stmt = count_stmt.where(Patient.id.in_(allowed_patient_ids))
+
+        total = self.db.scalar(count_stmt) or 0
         stmt = (
-            select(Patient)
-            .order_by(Patient.created_at.desc(), Patient.patient_code.asc())
+            base.order_by(Patient.created_at.desc(), Patient.patient_code.asc())
             .limit(limit)
             .offset(offset)
         )

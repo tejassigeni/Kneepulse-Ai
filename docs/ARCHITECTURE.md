@@ -60,3 +60,8 @@ flowchart LR
   `/patient/sessions`, `/patient/profile`) consuming live `/api/v1/` endpoints for profile,
   care team, KPIs, ROM/recovery charts, session reports, symptom logging, deviation alerts, and
   clearly labelled experimental forecasts.
+- **Phase 7** — Physiotherapist application & RBAC: signed Bearer token auth & role/assignment
+  RBAC (`backend/app/core/security.py`), `GET /physiotherapists/{id}/patients` caseload API, and
+  separate React Physiotherapist Portal (`/physio`, `/physio/patient`) with caseload overview,
+  history/analytics, session comparison, anomaly review triage, experimental predictions, and
+  progress reports. See [rbac-security.md](architecture/rbac-security.md).

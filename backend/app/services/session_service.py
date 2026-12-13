@@ -61,6 +61,7 @@ class SessionService:
         limit: int,
         offset: int,
         patient_id: uuid.UUID | None = None,
+        allowed_patient_ids: list[uuid.UUID] | None = None,
         status: str | None = None,
         data_source: str | None = None,
     ) -> tuple[list[RehabilitationSession], int]:
@@ -68,6 +69,7 @@ class SessionService:
             limit=limit,
             offset=offset,
             patient_id=patient_id,
+            allowed_patient_ids=allowed_patient_ids,
             status=status,
             data_source=data_source,
         )

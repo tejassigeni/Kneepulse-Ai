@@ -25,12 +25,18 @@ class SessionRepository:
         limit: int,
         offset: int,
         patient_id: uuid.UUID | None = None,
+        allowed_patient_ids: list[uuid.UUID] | None = None,
         status: str | None = None,
         data_source: str | None = None,
     ) -> tuple[list[RehabilitationSession], int]:
         base = select(RehabilitationSession)
         count_stmt = select(func.count()).select_from(RehabilitationSession)
 
+        if allowed_patient_ids is not None:
+            if not allowed_patient_ids:
+                return [], 0
+            base = base.where(RehabilitationSession.patient_id.in_(allowed_patient_ids))
+            count_stmt = count_stmt.where(RehabilitationSession.patient_id.in_(allowed_patient_ids))
         if patient_id is not None:
             base = base.where(RehabilitationSession.patient_id == patient_id)
             count_stmt = count_stmt.where(RehabilitationSession.patient_id == patient_id)

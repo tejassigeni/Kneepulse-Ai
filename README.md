@@ -12,7 +12,7 @@ Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → 
 | Path | Purpose |
 |------|---------|
 | `backend/` | FastAPI app (`api/routes` → `services` → `repositories` → `db`), Alembic migrations |
-| `frontend/` | React 19 + TypeScript + Vite + Tailwind + Recharts (`Patient Portal` at `/patient/*`) |
+| `frontend/` | React 19 + TypeScript + Vite + Tailwind + Recharts (`Patient Portal` `/patient/*` & `Physiotherapist Portal` `/physio/*`) |
 | `tools/devdb/` | Optional Docker-free local PostgreSQL (`pgserver`) |
 | `sensor_simulator/` | Two-IMU (thigh + shank) simulator, 7 scenarios, CSV/JSON/plot exporters, API client & CLI |
 | `processing/` | Independent signal processing (`kneepulse-processing`): validation, filtering, calibration, orientation, ROM & rep metrics |
@@ -70,6 +70,10 @@ cd frontend; npm run dev
 - **Sessions & Reports (`/patient/sessions`)**: exercise session history, movement metrics, per-repetition ROM chart & table, deviation alerts, symptom logging, JSON export, and printable reports.
 - **Profile & System (`/patient/profile`)**: editable patient profile, assigned physiotherapists, personalised movement baseline table, and live API/DB system status.
 
+### Physiotherapist Portal (`/physio`)
+- **Caseload Overview (`/physio`)**: scoped by RBAC Bearer token (`POST /api/v1/auth/token`), displays assigned patients, baseline status, latest ROM, and unreviewed alerts.
+- **Patient Workspace (`/physio/patient`)**: patient history & movement analytics, side-by-side session comparison, anomaly review triage (`PATCH /anomalies/{id}/review`), experimental prediction inspection, and printable/JSON progress reports.
+
 ## Tests & Linting
 
 ```powershell
@@ -105,6 +109,7 @@ python -m uv run python -m sensor_simulator run --scenario normal --repetitions 
 - [Sensor Data Contract v1.0](docs/architecture/sensor-data-contract-v1.md)
 - [Signal Processing Architecture](docs/architecture/signal-processing.md)
 - [AI/ML Engine Architecture](docs/architecture/ml-engine.md)
+- [RBAC & Security Architecture](docs/architecture/rbac-security.md)
 - [API Reference (`/api/v1`)](docs/api/api-reference.md)
 - [Simulator Testing Guide](docs/testing/simulator-testing.md)
 - [Architecture Overview](docs/ARCHITECTURE.md)
