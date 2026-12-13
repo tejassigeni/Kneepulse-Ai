@@ -170,3 +170,27 @@ Returns `SessionProcessResponse` with `validation`, `thigh_calibration`, `shank_
 { "pain_score": 3, "stiffness_score": 4, "swelling_reported": false, "notes": "Mild stiffness" }
 ```
 - `GET /sessions/{id}/symptoms` → `200 OK` | `404`
+
+---
+
+## Authentication, Exercise Plans, Summary & Live WebSocket (Phase 8.1)
+
+### Role-Based Authentication (`/api/v1/auth`)
+- `POST /auth/register/patient` → `201 Created` | `409 Conflict` | `422` (creates linked `Patient` + `UserAccount` with Argon2id hash; public registration is patient-only)
+- `POST /auth/login` → `200 OK` | `401 Unauthorized` | `403 Forbidden` (checks Argon2id password + optional `expected_role`: `"patient"` or `"physiotherapist"`)
+- `POST /auth/logout` → `200 OK` | `401` (inserts token `jti` into `revoked_tokens`)
+- `POST /auth/forgot-password` → `200 OK` (uniform non-enumerating confirmation response)
+- `GET /auth/me` → `200 OK` | `401` (`role`, `actor_id`, `user_id`, `email`, `display_name`, `auth_enforced`)
+- `POST /auth/token` → `200 OK` | `403` (development-only token issuer; disabled outside `APP_ENV=development`)
+
+### Exercise Plans & Session Summary
+- `POST /plans` → `201 Created` | `403` | `404` (physiotherapist/admin only for assigned patient)
+- `GET /patients/{patient_id}/plans` → `200 OK` | `403` | `404`
+- `GET /plans/{plan_id}` → `200 OK` | `403` | `404`
+- `PATCH /plans/{plan_id}` → `200 OK` | `403` | `404`
+- `GET /sessions/{id}/summary` → `200 OK` | `403` | `404` (`SessionSummaryResponse` with reps, duration, avg/max ROM, consistency, explainable 0–100 `performance_score`, deviations, previous-session comparison, and baseline comparison)
+
+### Live Exercise Session WebSocket (`/api/v1/ws/sessions/{session_id}/live?token=<jwt>`)
+- Authenticates Bearer token and verifies active session ownership/assignment (`4401`/`4403`/`4404`/`4409` on rejection).
+- Client sends initial `{"action": "start", "source": "simulator" | "recorded_dataset", "scenario": "...", "sampling_rate_hz": 25.0, "repetitions": 6, "speed_multiplier": 1.0}` and runtime controls (`"pause"`, `"resume"`, `"stop"`).
+- Backend streams `{"type": "telemetry", "is_simulated": true, "progress": 0..1, "data": LiveTelemetrySnapshot}` frames backed by real raw IMU ingestion + `LiveMovementProcessor`, and finishes with `{"type": "session_complete", "summary": SessionSummaryResponse}`.

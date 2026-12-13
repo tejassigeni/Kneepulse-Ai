@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { ExperimentalForecastCard } from '../../components/ExperimentalForecastCard'
+import { PerformanceScoreCard } from '../../components/PerformanceScoreCard'
 import { RecoveryTrendChart } from '../../components/RecoveryTrendChart'
 import { RomVisualisationCard } from '../../components/RomVisualisationCard'
 import { AnomalyReviewPanel } from '../../components/physio/AnomalyReviewPanel'
+import { ExercisePlanEditor } from '../../components/physio/ExercisePlanEditor'
 import { ProgressReportPanel } from '../../components/physio/ProgressReportPanel'
 import { SessionComparisonCard } from '../../components/physio/SessionComparisonCard'
 import type { PhysioDashboardState } from '../../hooks/usePhysioDashboard'
@@ -13,12 +15,13 @@ import {
   formatExerciseName,
 } from '../../lib/metrics'
 
-type WorkspaceTab = 'analytics' | 'compare' | 'anomalies' | 'predictions' | 'report'
+type WorkspaceTab = 'analytics' | 'plans' | 'compare' | 'anomalies' | 'predictions' | 'report'
 
 const TABS: { id: WorkspaceTab; label: string }[] = [
   { id: 'analytics', label: 'History & Analytics' },
+  { id: 'plans', label: 'Exercise Plan & Targets' },
   { id: 'compare', label: 'Session Comparison' },
-  { id: 'anomalies', label: 'Anomaly Reports' },
+  { id: 'anomalies', label: 'AI Anomaly Reports' },
   { id: 'predictions', label: 'Experimental Predictions' },
   { id: 'report', label: 'Progress Report' },
 ]
@@ -31,6 +34,7 @@ export function PhysioPatientWorkspacePage({ state }: { state: PhysioDashboardSt
     selectedPatient,
     selectedPatientId,
     setSelectedPatientId,
+    plans,
     sessions,
     metricsBySessionId,
     symptomsBySessionId,
@@ -39,6 +43,8 @@ export function PhysioPatientWorkspacePage({ state }: { state: PhysioDashboardSt
     predictions,
     comparison,
     busyAction,
+    createPlan,
+    updatePlan,
     reviewAnomaly,
     compareSessions,
     processSession,
@@ -112,6 +118,13 @@ export function PhysioPatientWorkspacePage({ state }: { state: PhysioDashboardSt
 
       {tab === 'analytics' && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-2 text-xs text-indigo-900">
+            <span>
+              <strong>AI-Generated Observations (Non-Clinical):</strong> Computed from dual-IMU
+              signal processing and personalised ML baselines; review alongside clinical judgement.
+            </span>
+          </div>
+
           <div className="grid gap-6 lg:grid-cols-2">
             <RecoveryTrendChart points={trendPoints} baseline={baseline} />
             <RomVisualisationCard
@@ -123,6 +136,13 @@ export function PhysioPatientWorkspacePage({ state }: { state: PhysioDashboardSt
               }
             />
           </div>
+
+          {latestSession && metricsBySessionId[latestSession.id]?.performanceScore && (
+            <PerformanceScoreCard
+              score={metricsBySessionId[latestSession.id].performanceScore}
+              compact
+            />
+          )}
 
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
             <h2 className="mb-3 text-base font-semibold text-slate-900">
@@ -137,8 +157,8 @@ export function PhysioPatientWorkspacePage({ state }: { state: PhysioDashboardSt
                     <th className="py-2 pr-3 font-medium">Source</th>
                     <th className="py-2 pr-3 font-medium">Overall ROM</th>
                     <th className="py-2 pr-3 font-medium">Consistency</th>
+                    <th className="py-2 pr-3 font-medium">Perf. Score</th>
                     <th className="py-2 pr-3 font-medium">Ext / Flex Speed</th>
-                    <th className="py-2 pr-3 font-medium">RMS Jerk</th>
                     <th className="py-2 font-medium">Actions</th>
                   </tr>
                 </thead>
@@ -164,14 +184,14 @@ export function PhysioPatientWorkspacePage({ state }: { state: PhysioDashboardSt
                             ? `${s['consistency_score'].toFixed(1)}`
                             : '—'}
                         </td>
-                        <td className="py-2.5 pr-3">
-                          {s['mean_extension_speed_dps'] !== undefined
-                            ? `${s['mean_extension_speed_dps'].toFixed(0)} / ${(s['mean_flexion_speed_dps'] ?? 0).toFixed(0)} °/s`
+                        <td className="py-2.5 pr-3 font-semibold text-indigo-700">
+                          {s['exercise_performance_score'] !== undefined
+                            ? `${s['exercise_performance_score'].toFixed(1)}/100`
                             : '—'}
                         </td>
                         <td className="py-2.5 pr-3">
-                          {s['movement_smoothness_rms_jerk'] !== undefined
-                            ? s['movement_smoothness_rms_jerk'].toFixed(0)
+                          {s['mean_extension_speed_dps'] !== undefined
+                            ? `${s['mean_extension_speed_dps'].toFixed(0)} / ${(s['mean_flexion_speed_dps'] ?? 0).toFixed(0)} °/s`
                             : '—'}
                         </td>
                         <td className="py-2.5">
@@ -202,6 +222,18 @@ export function PhysioPatientWorkspacePage({ state }: { state: PhysioDashboardSt
             </div>
           </section>
         </div>
+      )}
+
+      {tab === 'plans' && (
+        <ExercisePlanEditor
+          key={selectedPatient.id}
+          patientId={selectedPatient.id}
+          physiotherapistId={selectedPhysio?.id ?? null}
+          plans={plans}
+          busyAction={busyAction}
+          onCreatePlan={createPlan}
+          onUpdatePlan={updatePlan}
+        />
       )}
 
       {tab === 'compare' && (

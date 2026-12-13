@@ -5,9 +5,13 @@ import {
   authApi,
   patientsApi,
   physiotherapistsApi,
+  plansApi,
   sessionsApi,
   setAuthToken,
   type AnomalyEvent,
+  type ExercisePlan,
+  type ExercisePlanCreate,
+  type ExercisePlanUpdate,
   type Patient,
   type PatientBaseline,
   type Physiotherapist,
@@ -41,6 +45,7 @@ export interface PhysioDashboardState {
   selectedPatientId: string | null
   selectedPatient: Patient | null
   setSelectedPatientId: (id: string) => void
+  plans: ExercisePlan[]
   sessions: RehabilitationSession[]
   metricsBySessionId: Record<string, ParsedSessionMetrics>
   symptomsBySessionId: Record<string, SymptomReport[]>
@@ -55,6 +60,8 @@ export interface PhysioDashboardState {
   actionMessage: string | null
   clearMessages: () => void
   refreshAll: () => Promise<void>
+  createPlan: (payload: ExercisePlanCreate) => Promise<void>
+  updatePlan: (planId: string, payload: ExercisePlanUpdate) => Promise<void>
   reviewAnomaly: (anomalyId: string, reviewStatus: AnomalyEvent['review_status']) => Promise<void>
   compareSessions: (sessionAId: string, sessionBId: string) => Promise<void>
   processSession: (sessionId: string) => Promise<void>
@@ -68,11 +75,12 @@ function errMsg(err: unknown): string {
   return 'Request failed'
 }
 
-export function usePhysioDashboard(): PhysioDashboardState {
+export function usePhysioDashboard(actorId: string | null = null): PhysioDashboardState {
   const [physiotherapists, setPhysiotherapists] = useState<Physiotherapist[]>([])
-  const [selectedPhysioId, setSelectedPhysioIdState] = useState<string | null>(null)
+  const [selectedPhysioId, setSelectedPhysioIdState] = useState<string | null>(actorId)
   const [caseload, setCaseload] = useState<CaseloadPatientSummary[]>([])
   const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(null)
+  const [plans, setPlans] = useState<ExercisePlan[]>([])
   const [sessions, setSessions] = useState<RehabilitationSession[]>([])
   const [metricsBySessionId, setMetricsBySessionId] = useState<Record<string, ParsedSessionMetrics>>({})
   const [symptomsBySessionId, setSymptomsBySessionId] = useState<Record<string, SymptomReport[]>>({})
@@ -80,14 +88,15 @@ export function usePhysioDashboard(): PhysioDashboardState {
   const [anomalies, setAnomalies] = useState<AnomalyEvent[]>([])
   const [predictions, setPredictions] = useState<PredictionResult[]>([])
   const [comparison, setComparison] = useState<SessionComparison | null>(null)
-  const [tokenIssued, setTokenIssued] = useState(false)
+  const [tokenIssued, setTokenIssued] = useState(Boolean(actorId))
   const [loading, setLoading] = useState(true)
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
 
   const loadPatientDetail = useCallback(async (patientId: string) => {
-    const [sesPage, baseRes, anomPage, predPage] = await Promise.all([
+    const [planList, sesPage, baseRes, anomPage, predPage] = await Promise.all([
+      plansApi.listForPatient(patientId),
       patientsApi.sessions(patientId, 100, 0),
       patientsApi.baseline(patientId),
       patientsApi.anomalies(patientId, 100, 0),
@@ -115,6 +124,7 @@ export function usePhysioDashboard(): PhysioDashboardState {
       symptomsMap[entry.id] = entry.symptoms
     }
 
+    setPlans(planList)
     setSessions(orderedSessions)
     setMetricsBySessionId(metricsMap)
     setSymptomsBySessionId(symptomsMap)
@@ -126,8 +136,10 @@ export function usePhysioDashboard(): PhysioDashboardState {
 
   const loadPhysioBundle = useCallback(
     async (physioId: string, preferredPatientId?: string | null) => {
-      const tok = await authApi.issueToken('physiotherapist', physioId)
-      setAuthToken(tok.access_token)
+      if (!actorId) {
+        const tok = await authApi.issueToken('physiotherapist', physioId)
+        setAuthToken(tok.access_token)
+      }
       setTokenIssued(true)
 
       const assigned = await physiotherapistsApi.patients(physioId)
@@ -181,6 +193,7 @@ export function usePhysioDashboard(): PhysioDashboardState {
       if (targetPid) {
         await loadPatientDetail(targetPid)
       } else {
+        setPlans([])
         setSessions([])
         setMetricsBySessionId({})
         setSymptomsBySessionId({})
@@ -189,21 +202,29 @@ export function usePhysioDashboard(): PhysioDashboardState {
         setPredictions([])
       }
     },
-    [loadPatientDetail],
+    [actorId, loadPatientDetail],
   )
 
   useEffect(() => {
     let cancelled = false
     async function init() {
       try {
-        setAuthToken(null)
-        const ptPage = await physiotherapistsApi.list(100, 0)
-        if (cancelled) return
-        setPhysiotherapists(ptPage.items)
-        const firstId = ptPage.items[0]?.id ?? null
-        setSelectedPhysioIdState(firstId)
-        if (firstId) {
-          await loadPhysioBundle(firstId, null)
+        if (actorId) {
+          const singlePt = await physiotherapistsApi.get(actorId)
+          if (cancelled) return
+          setPhysiotherapists([singlePt])
+          setSelectedPhysioIdState(singlePt.id)
+          await loadPhysioBundle(singlePt.id, null)
+        } else {
+          setAuthToken(null)
+          const ptPage = await physiotherapistsApi.list(100, 0)
+          if (cancelled) return
+          setPhysiotherapists(ptPage.items)
+          const firstId = ptPage.items[0]?.id ?? null
+          setSelectedPhysioIdState(firstId)
+          if (firstId) {
+            await loadPhysioBundle(firstId, null)
+          }
         }
       } catch (e) {
         if (!cancelled) setError(errMsg(e))
@@ -214,31 +235,38 @@ export function usePhysioDashboard(): PhysioDashboardState {
     void init()
     return () => {
       cancelled = true
-      setAuthToken(null)
+      if (!actorId) setAuthToken(null)
     }
-  }, [loadPhysioBundle])
+  }, [actorId, loadPhysioBundle])
 
   const refreshAll = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      setAuthToken(null)
-      const ptPage = await physiotherapistsApi.list(100, 0)
-      setPhysiotherapists(ptPage.items)
-      const targetPt =
-        selectedPhysioId && ptPage.items.some((p) => p.id === selectedPhysioId)
-          ? selectedPhysioId
-          : (ptPage.items[0]?.id ?? null)
-      setSelectedPhysioIdState(targetPt)
-      if (targetPt) {
-        await loadPhysioBundle(targetPt, selectedPatientId)
+      if (actorId) {
+        const singlePt = await physiotherapistsApi.get(actorId)
+        setPhysiotherapists([singlePt])
+        setSelectedPhysioIdState(singlePt.id)
+        await loadPhysioBundle(singlePt.id, selectedPatientId)
+      } else {
+        setAuthToken(null)
+        const ptPage = await physiotherapistsApi.list(100, 0)
+        setPhysiotherapists(ptPage.items)
+        const targetPt =
+          selectedPhysioId && ptPage.items.some((p) => p.id === selectedPhysioId)
+            ? selectedPhysioId
+            : (ptPage.items[0]?.id ?? null)
+        setSelectedPhysioIdState(targetPt)
+        if (targetPt) {
+          await loadPhysioBundle(targetPt, selectedPatientId)
+        }
       }
     } catch (e) {
       setError(errMsg(e))
     } finally {
       setLoading(false)
     }
-  }, [loadPhysioBundle, selectedPatientId, selectedPhysioId])
+  }, [actorId, loadPhysioBundle, selectedPatientId, selectedPhysioId])
 
   const setSelectedPhysioId = useCallback(
     (id: string) => {
@@ -346,6 +374,28 @@ export function usePhysioDashboard(): PhysioDashboardState {
     })
   }, [loadPatientDetail, runAction, selectedPatientId])
 
+  const createPlan = useCallback(
+    async (payload: ExercisePlanCreate) => {
+      await runAction('save-plan', async () => {
+        const created = await plansApi.create(payload)
+        setPlans((prev) => [created, ...prev])
+        return `Exercise plan "${created.title}" assigned to patient.`
+      })
+    },
+    [runAction],
+  )
+
+  const updatePlan = useCallback(
+    async (planId: string, payload: ExercisePlanUpdate) => {
+      await runAction('save-plan', async () => {
+        const updated = await plansApi.update(planId, payload)
+        setPlans((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+        return `Exercise plan "${updated.title}" updated.`
+      })
+    },
+    [runAction],
+  )
+
   const selectedPhysio = physiotherapists.find((p) => p.id === selectedPhysioId) ?? null
   const selectedPatient = caseload.find((c) => c.patient.id === selectedPatientId)?.patient ?? null
 
@@ -358,6 +408,7 @@ export function usePhysioDashboard(): PhysioDashboardState {
     selectedPatientId,
     selectedPatient,
     setSelectedPatientId,
+    plans,
     sessions,
     metricsBySessionId,
     symptomsBySessionId,
@@ -375,6 +426,8 @@ export function usePhysioDashboard(): PhysioDashboardState {
       setActionMessage(null)
     },
     refreshAll,
+    createPlan,
+    updatePlan,
     reviewAnomaly,
     compareSessions,
     processSession,

@@ -7,10 +7,11 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import NotFoundError, ValidationDomainError
 from app.db.models import ProcessedSessionMetric, utc_now
 from app.repositories.analytics_repo import AnalyticsRepository
+from app.repositories.plan_repo import ExercisePlanRepository
 from app.repositories.sensor_repo import SensorSampleRepository
 from app.repositories.session_repo import SessionRepository
 from app.schemas.analytics import SessionProcessRequest, SessionProcessResponse
-from processing import ProcessingConfig, SignalValidationError, process_raw_samples
+from processing import ExerciseTargets, ProcessingConfig, SignalValidationError, process_raw_samples
 
 
 class ProcessingService:
@@ -19,6 +20,23 @@ class ProcessingService:
         self.session_repo = SessionRepository(db)
         self.sensor_repo = SensorSampleRepository(db)
         self.analytics_repo = AnalyticsRepository(db)
+        self.plan_repo = ExercisePlanRepository(db)
+
+    def _resolve_targets(self, patient_id: uuid.UUID, plan_id: uuid.UUID | None) -> ExerciseTargets | None:
+        plan = (
+            self.plan_repo.get_by_id(plan_id)
+            if plan_id is not None
+            else self.plan_repo.get_active_for_patient(patient_id)
+        )
+        if plan is None:
+            return None
+        return ExerciseTargets(
+            target_repetitions=plan.target_repetitions,
+            target_rom_deg=plan.target_rom_deg,
+            target_max_flexion_deg=plan.target_max_flexion_deg,
+            target_min_extension_deg=plan.target_min_extension_deg,
+            target_rep_duration_s=plan.target_rep_duration_s,
+        )
 
     def process_session(
         self,
@@ -39,8 +57,12 @@ class ProcessingService:
             if request.reference_knee_angle_deg is not None:
                 cfg.reference_knee_angle_deg = request.reference_knee_angle_deg
 
+        targets = self._resolve_targets(session_obj.patient_id, session_obj.exercise_plan_id)
+
         try:
-            result = process_raw_samples(raw_samples, limb_side=limb_side, config=cfg)
+            result = process_raw_samples(
+                raw_samples, limb_side=limb_side, config=cfg, targets=targets
+            )
         except SignalValidationError as exc:
             raise ValidationDomainError(str(exc)) from exc
 
@@ -73,5 +95,6 @@ class ProcessingService:
             shank_calibration=result.shank_calibration.to_dict(),
             repetitions=[rep.to_dict() for rep in result.repetitions],
             summary_metrics=result.summary_metrics,
+            performance_score=result.performance_score,
             metrics=metric_rows,
         )

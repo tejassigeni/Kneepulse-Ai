@@ -45,6 +45,7 @@ def reset_backend_caches() -> None:
 def _apply_alembic_migrations() -> None:
     db_url = _require_postgresql_url()
     os.environ["DATABASE_URL"] = db_url
+    os.environ["AUTH_ENFORCE"] = "false"
     reset_backend_caches()
 
     # Verify connectivity cleanly before running migrations.

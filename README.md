@@ -3,9 +3,9 @@
 Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → ESP32 → backend
 → signal processing → personalised ML → patient & physiotherapist dashboards.
 
-> **Status:** software-first development using simulated and synthetic data (Phases 1–8 complete). Not a medical device and not
-> clinically validated. Role-based access control (`AUTH_ENFORCE`) is implemented and opt-in for local dev. See
-> [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+> **Status:** software-first development using simulated and synthetic data (Phases 1–8.1 complete). Not a medical device and not
+> clinically validated. Role-based authentication with Argon2id (`AUTH_ENFORCE=true`) and token revocation
+> is active by default. See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
 ## Repository layout (modular monolith, single repo)
 
@@ -67,14 +67,23 @@ cd backend; python -m uv run uvicorn app.main:app --reload --port 8000
 cd frontend; npm run dev
 ```
 
-### Patient Portal (`/patient`)
-- **Overview (`/patient`)**: KPI summary cards, recovery & consistency trend chart, experimental next-session outlook, latest ROM visualisation, and movement deviation alerts.
-- **Sessions & Reports (`/patient/sessions`)**: exercise session history, movement metrics, per-repetition ROM chart & table, deviation alerts, symptom logging, JSON export, and printable reports.
-- **Profile & System (`/patient/profile`)**: editable patient profile, assigned physiotherapists, personalised movement baseline table, and live API/DB system status.
+### Seed Development Login Accounts (`tools/demo/seed_dev_accounts.py`)
+```powershell
+python -m uv run python tools/demo/seed_dev_accounts.py
+```
+Provisions dev-only accounts (`patient@kneepulse.dev` / `physio@kneepulse.dev`, Argon2id-hashed) and an active demo `ExercisePlan` in `APP_ENV=development` (override passwords via `KNEEPULSE_DEV_PATIENT_PASSWORD` / `KNEEPULSE_DEV_PHYSIO_PASSWORD`).
 
-### Physiotherapist Portal (`/physio`)
-- **Caseload Overview (`/physio`)**: scoped by RBAC Bearer token (`POST /api/v1/auth/token`), displays assigned patients, baseline status, latest ROM, and unreviewed alerts.
-- **Patient Workspace (`/physio/patient`)**: patient history & movement analytics, side-by-side session comparison, anomaly review triage (`PATCH /anomalies/{id}/review`), experimental prediction inspection, and printable/JSON progress reports.
+### Patient Portal (`/patient/login` -> `/patient`)
+- **Login & Registration (`/patient/login`)**: Patient email/password sign-in, self-registration, non-enumerating password reset request, and link to Physiotherapist Login.
+- **Overview (`/patient`)**: Assigned Exercise Plans with clinician instructions/targets + **Start This Plan**, KPI summary cards, recovery & consistency trends, experimental next-session outlook, and deviation alerts.
+- **Live Exercise Session (`/patient/live`)**: Real-time WebSocket dual-IMU stream (`simulator` scenarios or `recorded_dataset`) with Start/Pause/Resume/Stop controls, live session timer, knee angle & phase readout, rep counter, calibration/data quality indicators, real-time `MovementFeedbackEngine` guidance, and post-session `SessionSummaryView` with Explainable Exercise-Performance Score (`0–100`).
+- **Sessions & Reports (`/patient/sessions`)**: Exercise session history, movement metrics, per-rep ROM chart & table, explainable performance score breakdown, alerts, symptom logging, JSON export, and printable reports.
+- **Profile & System (`/patient/profile`)**: Editable patient profile, assigned physiotherapists, personalised movement baseline table, and live API/DB system status.
+
+### Physiotherapist Portal (`/physiotherapist/login` -> `/physio`)
+- **Clinician Login (`/physiotherapist/login`)**: Professional email/password sign-in (`AUTH_ENFORCE=true`, no unrestricted public physiotherapist self-registration), password recovery notice, and link to Patient Login.
+- **Caseload Overview (`/physio`)**: Scoped by authenticated `physiotherapist` Bearer token; displays assigned patients, baseline status, latest ROM, and unreviewed alerts.
+- **Patient Workspace (`/physio/patient`)**: Patient history & analytics (`PerformanceScoreCard` + AI observation badges), clinician-entered **Exercise Plan & Targets** editor (`POST/PATCH /plans`), session comparison, AI anomaly review triage (`PATCH /anomalies/{id}/review`), experimental prediction inspection, and printable/JSON progress reports.
 
 ## Tests & Linting
 

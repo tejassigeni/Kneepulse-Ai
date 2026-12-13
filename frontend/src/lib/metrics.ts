@@ -1,4 +1,9 @@
-import type { ProcessedMetric, RehabilitationSession, SymptomReport } from './api'
+import type {
+  ExercisePerformanceScore,
+  ProcessedMetric,
+  RehabilitationSession,
+  SymptomReport,
+} from './api'
 
 export interface RepetitionDetail {
   rep_index: number
@@ -17,6 +22,7 @@ export interface RepetitionDetail {
 export interface ParsedSessionMetrics {
   summary: Record<string, number>
   repetitions: RepetitionDetail[]
+  performanceScore: ExercisePerformanceScore | null
   isProcessed: boolean
   algorithmVersion: string | null
   calculatedAt: string | null
@@ -30,6 +36,7 @@ function numMeta(meta: Record<string, unknown>, key: string, fallback = 0): numb
 export function parseSessionMetrics(rows: ProcessedMetric[]): ParsedSessionMetrics {
   const summary: Record<string, number> = {}
   const repetitions: RepetitionDetail[] = []
+  let performanceScore: ExercisePerformanceScore | null = null
   let algorithmVersion: string | null = null
   let calculatedAt: string | null = null
 
@@ -39,6 +46,9 @@ export function parseSessionMetrics(rows: ProcessedMetric[]): ParsedSessionMetri
 
     if (row.measurement_window === 'full_session') {
       summary[row.metric_name] = row.metric_value
+      if (row.metric_name === 'exercise_performance_score' && row.metadata) {
+        performanceScore = row.metadata as unknown as ExercisePerformanceScore
+      }
     } else if (row.metric_name === 'rep_rom_deg' && row.metadata) {
       const m = row.metadata
       repetitions.push({
@@ -61,6 +71,7 @@ export function parseSessionMetrics(rows: ProcessedMetric[]): ParsedSessionMetri
   return {
     summary,
     repetitions,
+    performanceScore,
     isProcessed: Object.keys(summary).length > 0,
     algorithmVersion,
     calculatedAt,

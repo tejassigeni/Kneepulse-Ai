@@ -1,8 +1,4 @@
-"""Bearer token authentication and role-based access control (RBAC).
-
-Uses HMAC-SHA256 signed JWT-style tokens (stdlib-only) for development and testing.
-Replace token issuance with an external OIDC / identity provider before handling real PHI.
-"""
+"""Bearer token authentication, revocation verification, and role-based access control (RBAC)."""
 
 from __future__ import annotations
 
@@ -21,7 +17,9 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.exceptions import AuthenticationError, AuthorizationError, NotFoundError
 from app.db.models import RehabilitationSession
+from app.db.session import DbSession
 from app.repositories.assignment_repo import AssignmentRepository
+from app.repositories.auth_repo import AuthRepository
 from app.repositories.session_repo import SessionRepository
 
 Role = Literal["patient", "physiotherapist", "admin"]
@@ -34,6 +32,10 @@ class AuthPrincipal:
     actor_id: uuid.UUID | None
     subject: str
     is_dev_bypass: bool = False
+    user_id: uuid.UUID | None = None
+    email: str | None = None
+    jti: str | None = None
+    exp_ts: int | None = None
 
 
 def _b64url_encode(raw: bytes) -> str:
@@ -50,16 +52,22 @@ def create_access_token(
     role: Role,
     actor_id: uuid.UUID | None,
     ttl_minutes: int | None = None,
+    user_id: uuid.UUID | None = None,
+    email: str | None = None,
 ) -> tuple[str, int]:
     settings = get_settings()
-    ttl_sec = (ttl_minutes or settings.auth_token_ttl_minutes) * 60
+    ttl_sec = (ttl_minutes if ttl_minutes is not None else settings.auth_token_ttl_minutes) * 60
     now = int(time.time())
+    jti = uuid.uuid4().hex
     header = {"alg": "HS256", "typ": "JWT"}
     subject = f"{role}:{actor_id}" if actor_id else role
     payload = {
         "sub": subject,
+        "jti": jti,
         "role": role,
         "actor_id": str(actor_id) if actor_id else None,
+        "user_id": str(user_id) if user_id else None,
+        "email": email,
         "iat": now,
         "exp": now + ttl_sec,
     }
@@ -107,6 +115,14 @@ def decode_access_token(token: str) -> AuthPrincipal:
         except ValueError as exc:
             raise AuthenticationError("Token contains an invalid actor_id.") from exc
 
+    raw_user = payload.get("user_id")
+    user_uuid: uuid.UUID | None = None
+    if raw_user is not None:
+        try:
+            user_uuid = uuid.UUID(str(raw_user))
+        except ValueError as exc:
+            raise AuthenticationError("Token contains an invalid user_id.") from exc
+
     if role in ("patient", "physiotherapist") and actor_uuid is None:
         raise AuthenticationError(f"Token for role '{role}' requires actor_id.")
 
@@ -115,10 +131,25 @@ def decode_access_token(token: str) -> AuthPrincipal:
         actor_id=actor_uuid,
         subject=str(payload.get("sub") or role),
         is_dev_bypass=False,
+        user_id=user_uuid,
+        email=payload.get("email"),
+        jti=payload.get("jti"),
+        exp_ts=int(exp),
     )
 
 
-def get_current_principal(request: Request) -> AuthPrincipal:
+def _validate_principal_state(principal: AuthPrincipal, db: Session) -> AuthPrincipal:
+    repo = AuthRepository(db)
+    if principal.jti and repo.is_token_revoked(principal.jti):
+        raise AuthenticationError("Session has been logged out. Please sign in again.")
+    if principal.user_id is not None:
+        acct = repo.get_by_id(principal.user_id)
+        if acct is None or not acct.is_active:
+            raise AuthenticationError("Account is inactive or unavailable.")
+    return principal
+
+
+def get_current_principal(request: Request, db: DbSession) -> AuthPrincipal:
     settings = get_settings()
     auth_header = request.headers.get("authorization")
     if not auth_header:
@@ -129,7 +160,19 @@ def get_current_principal(request: Request) -> AuthPrincipal:
     scheme, _, token = auth_header.partition(" ")
     if scheme.lower() != "bearer" or not token.strip():
         raise AuthenticationError("Authorization header must use Bearer scheme.")
-    return decode_access_token(token.strip())
+    principal = decode_access_token(token.strip())
+    return _validate_principal_state(principal, db)
+
+
+def decode_token_for_websocket(token: str | None, db: Session) -> AuthPrincipal:
+    """Validate optional/required Bearer token passed via WebSocket query parameter."""
+    settings = get_settings()
+    if not token or not token.strip():
+        if settings.auth_enforce:
+            raise AuthenticationError("Missing WebSocket authentication token.")
+        return AuthPrincipal(role="admin", actor_id=None, subject="dev-bypass", is_dev_bypass=True)
+    principal = decode_access_token(token.strip())
+    return _validate_principal_state(principal, db)
 
 
 CurrentPrincipal = Annotated[AuthPrincipal, Depends(get_current_principal)]

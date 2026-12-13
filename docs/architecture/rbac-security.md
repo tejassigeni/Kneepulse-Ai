@@ -2,11 +2,12 @@
 
 Implemented in `backend/app/core/security.py` and `backend/app/api/routes/auth.py`.
 
-> **Production Prerequisite Notice:** Phase 7 replaces unauthenticated endpoints with signed
-> HMAC-SHA256 Bearer tokens and strict role/ownership authorization checks. Before handling real
-> patient PII/PHI in production, `POST /api/v1/auth/token` must be replaced by an external
-> identity provider (OIDC/OAuth2 with MFA, password/key rotation, and HTTPS/TLS termination) and
-> `AUTH_ENFORCE=true` must be enabled with a strong `AUTH_SECRET_KEY`.
+> **Phase 8.1 Security & Account Identity:** Authentication identities (`user_accounts`,
+> Argon2id password hashes via `argon2-cffi`, token revocation via `revoked_tokens`) are stored
+> separately from clinical profile tables (`patients`, `physiotherapists`). Before handling real
+> patient PII/PHI in production, connect an enterprise OIDC/OAuth2 provider with MFA, TLS
+> termination, email delivery for password recovery, and a rotated high-entropy `AUTH_SECRET_KEY`.
+> `AUTH_ENFORCE=true` is enabled in `.env` and `.env.example`.
 
 ## Roles & Principal Scope
 
@@ -39,3 +40,8 @@ Implemented in `backend/app/core/security.py` and `backend/app/api/routes/auth.p
 | `GET /patients`, `GET /sessions` | Own records only | Assigned caseload only | All |
 | `GET/PATCH /patients/{id}`, `GET /patients/{id}/*`, `GET/PATCH /sessions/{id}`, `/samples/*`, `/symptoms`, `/process`, `/anomalies/detect`, `/compare/*` | Own records only | Active assignment only | Allowed |
 | `PATCH /anomalies/{id}/review` | `403` | Active assignment only | Allowed |
+| `POST /auth/register/patient`, `POST /auth/login`, `POST /auth/forgot-password` | Open | Open | Open |
+| `POST /auth/logout` | Self (revokes token `jti`) | Self (revokes token `jti`) | Self (revokes token `jti`) |
+| `POST /auth/token` (dev-only) | Dev only (`APP_ENV=development`) | Dev only | Dev only |
+| `POST /plans`, `PATCH /plans/{id}` | `403` | Active assignment only | Allowed |
+| `GET /patients/{id}/plans`, `GET /plans/{id}`, `GET /sessions/{id}/summary`, `WS /ws/sessions/{id}/live` | Own records only | Active assignment only | Allowed |

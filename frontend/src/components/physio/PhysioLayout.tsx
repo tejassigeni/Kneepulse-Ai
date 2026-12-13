@@ -7,6 +7,8 @@ interface PhysioLayoutProps {
   physiotherapists: Physiotherapist[]
   selectedPhysioId: string | null
   onSelectPhysio: (id: string) => void
+  signedInName?: string | null
+  onLogout?: () => void
   tokenIssued: boolean
   onRefresh: () => void
   loading: boolean
@@ -27,6 +29,8 @@ export function PhysioLayout({
   physiotherapists,
   selectedPhysioId,
   onSelectPhysio,
+  signedInName,
+  onLogout,
   tokenIssued,
   onRefresh,
   loading,
@@ -62,29 +66,30 @@ export function PhysioLayout({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor="physio-selector" className="text-xs font-medium text-slate-500">
-                Clinician
-              </label>
-              <select
-                id="physio-selector"
-                value={selectedPhysioId ?? ''}
-                onChange={(e) => onSelectPhysio(e.target.value)}
-                disabled={physiotherapists.length === 0}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-2xs focus:border-teal-600 focus:outline-none"
-              >
-                {physiotherapists.length === 0 ? (
-                  <option value="">No physiotherapists</option>
-                ) : (
-                  physiotherapists.map((pt) => (
+            {physiotherapists.length > 1 ? (
+              <div className="flex items-center gap-2">
+                <label htmlFor="physio-selector" className="text-xs font-medium text-slate-500">
+                  Clinician
+                </label>
+                <select
+                  id="physio-selector"
+                  value={selectedPhysioId ?? ''}
+                  onChange={(e) => onSelectPhysio(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-2xs focus:border-teal-600 focus:outline-none"
+                >
+                  {physiotherapists.map((pt) => (
                     <option key={pt.id} value={pt.id}>
                       {pt.display_name}
                       {pt.reference_code ? ` (${pt.reference_code})` : ''}
                     </option>
-                  ))
-                )}
-              </select>
-            </div>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-teal-200 bg-teal-50/60 px-3 py-1.5 text-xs font-medium text-teal-900">
+                Clinician: <span className="font-semibold">{signedInName ?? physiotherapists[0]?.display_name ?? 'Physiotherapist'}</span>
+              </div>
+            )}
 
             <button
               type="button"
@@ -114,6 +119,16 @@ export function PhysioLayout({
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">
               Research / Simulated Build · Not for Clinical Use
             </span>
+
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Sign Out
+              </button>
+            )}
           </div>
         </div>
 
@@ -130,10 +145,10 @@ export function PhysioLayout({
             </NavLink>
           </div>
           <Link
-            to="/patient"
+            to="/patient/login"
             className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
           >
-            Switch to Patient Portal
+            Patient Login
           </Link>
         </nav>
       </header>

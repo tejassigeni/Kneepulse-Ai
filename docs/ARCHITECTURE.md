@@ -69,3 +69,9 @@ flowchart LR
   resilience tests (`tests/integration/`), quantitative signal-processing & ML evaluation suite,
   and reproducible end-to-end demonstration runner (`tools/demo/run_demo.py`). See
   [integration-evaluation-report.md](testing/integration-evaluation-report.md).
+- **Phase 8.1** — Complete end-to-end UX & role-based authentication: Argon2id `user_accounts` +
+  token revocation (`revoked_tokens`), `/patient/login` & `/physiotherapist/login` portals,
+  clinician-configured `exercise_plans`, live WebSocket dual-IMU streaming (`/ws/sessions/{id}/live`)
+  backed by `LiveMovementProcessor` + `MovementFeedbackEngine`, explainable 0–100
+  `exercise_performance_score`, and automated `SessionSummaryResponse`. See
+  [rbac-security.md](architecture/rbac-security.md) and [api-reference.md](api/api-reference.md).

@@ -7,6 +7,8 @@ interface AppLayoutProps {
   patients: Patient[]
   selectedPatientId: string | null
   onSelectPatient: (id: string) => void
+  signedInName?: string | null
+  onLogout?: () => void
   onRefresh: () => void
   loading: boolean
   error: string | null
@@ -26,6 +28,8 @@ export function AppLayout({
   patients,
   selectedPatientId,
   onSelectPatient,
+  signedInName,
+  onLogout,
   onRefresh,
   loading,
   error,
@@ -58,28 +62,29 @@ export function AppLayout({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor="patient-selector" className="text-xs font-medium text-slate-500">
-                Active Patient
-              </label>
-              <select
-                id="patient-selector"
-                value={selectedPatientId ?? ''}
-                onChange={(e) => onSelectPatient(e.target.value)}
-                disabled={patients.length === 0}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-2xs focus:border-brand-500 focus:outline-none"
-              >
-                {patients.length === 0 ? (
-                  <option value="">No patients found</option>
-                ) : (
-                  patients.map((p) => (
+            {patients.length > 1 ? (
+              <div className="flex items-center gap-2">
+                <label htmlFor="patient-selector" className="text-xs font-medium text-slate-500">
+                  Active Patient
+                </label>
+                <select
+                  id="patient-selector"
+                  value={selectedPatientId ?? ''}
+                  onChange={(e) => onSelectPatient(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-2xs focus:border-brand-500 focus:outline-none"
+                >
+                  {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.display_name} ({p.patient_code})
                     </option>
-                  ))
-                )}
-              </select>
-            </div>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
+                Signed in: <span className="font-semibold text-slate-900">{signedInName ?? patients[0]?.display_name ?? 'Patient'}</span>
+              </div>
+            )}
 
             <button
               type="button"
@@ -106,6 +111,16 @@ export function AppLayout({
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">
               Research / Simulated Build · Not for Clinical Use
             </span>
+
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Sign Out
+              </button>
+            )}
           </div>
         </div>
 
@@ -117,6 +132,9 @@ export function AppLayout({
             <NavLink to="/patient" end className={navLinkClass}>
               Overview
             </NavLink>
+            <NavLink to="/patient/live" className={navLinkClass}>
+              Live Exercise Session
+            </NavLink>
             <NavLink to="/patient/sessions" className={navLinkClass}>
               Sessions &amp; Reports
             </NavLink>
@@ -125,10 +143,10 @@ export function AppLayout({
             </NavLink>
           </div>
           <Link
-            to="/physio"
+            to="/physiotherapist/login"
             className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
           >
-            Physiotherapist Portal
+            Clinician Login
           </Link>
         </nav>
       </header>

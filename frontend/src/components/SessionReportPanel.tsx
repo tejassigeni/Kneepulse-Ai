@@ -11,6 +11,7 @@ import {
   type ParsedSessionMetrics,
 } from '../lib/metrics'
 import { MovementAlertsPanel } from './MovementAlertsPanel'
+import { PerformanceScoreCard } from './PerformanceScoreCard'
 import { RomVisualisationCard } from './RomVisualisationCard'
 import { SymptomLogCard } from './SymptomLogCard'
 
@@ -219,6 +220,8 @@ export function SessionReportPanel({
           </div>
         </section>
       )}
+
+      <PerformanceScoreCard score={metrics?.performanceScore} />
 
       <MovementAlertsPanel
         anomalies={sessionAnomalies}

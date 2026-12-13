@@ -21,6 +21,7 @@ from app.schemas.analytics import (
     SessionComparisonResponse,
     SessionProcessRequest,
     SessionProcessResponse,
+    SessionSummaryResponse,
 )
 from app.schemas.common import AnomalySeverity, PaginatedResponse, ReviewStatus
 from app.services.analytics_service import AnalyticsService
@@ -36,6 +37,14 @@ def list_session_metrics(
 ) -> list[ProcessedMetricRead]:
     assert_session_access(db, principal, session_id)
     return AnalyticsService(db).list_session_metrics(session_id)
+
+
+@router.get("/sessions/{session_id}/summary", response_model=SessionSummaryResponse)
+def get_session_summary(
+    session_id: uuid.UUID, db: DbSession, principal: CurrentPrincipal
+) -> SessionSummaryResponse:
+    assert_session_access(db, principal, session_id)
+    return AnalyticsService(db).build_session_summary(session_id)
 
 
 @router.post("/sessions/{session_id}/process", response_model=SessionProcessResponse)

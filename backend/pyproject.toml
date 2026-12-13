@@ -11,13 +11,16 @@ dependencies = [
     "sqlalchemy>=2.0.32",
     "psycopg[binary]>=3.2",
     "alembic>=1.13",
+    "argon2-cffi>=23.1",
     "kneepulse-processing",
     "kneepulse-ml",
+    "kneepulse-sensor-simulator",
 ]
 
 [tool.uv.sources]
 kneepulse-processing = { workspace = true }
 kneepulse-ml = { workspace = true }
+kneepulse-sensor-simulator = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

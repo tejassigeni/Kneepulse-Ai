@@ -18,6 +18,7 @@ from app.schemas.common import (
 class SessionCreate(BaseModel):
     patient_id: uuid.UUID
     device_id: uuid.UUID | None = None
+    exercise_plan_id: uuid.UUID | None = None
     exercise_type: ExerciseType = "seated_knee_flexion_extension"
     affected_limb: LimbSide
     data_source: DataSource
@@ -47,6 +48,7 @@ class SessionRead(ORMModel):
     id: uuid.UUID
     patient_id: uuid.UUID
     device_id: uuid.UUID | None
+    exercise_plan_id: uuid.UUID | None = None
     exercise_type: str
     affected_limb: LimbSide
     started_at: datetime

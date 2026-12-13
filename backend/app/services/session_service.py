@@ -9,6 +9,7 @@ from app.core.exceptions import ConflictError, NotFoundError, ValidationDomainEr
 from app.db.models import RehabilitationSession, utc_now
 from app.repositories.device_repo import DeviceRepository
 from app.repositories.patient_repo import PatientRepository
+from app.repositories.plan_repo import ExercisePlanRepository
 from app.repositories.session_repo import SessionRepository
 from app.schemas.session import SessionCreate, SessionUpdate
 
@@ -23,6 +24,7 @@ class SessionService:
         self.repo = SessionRepository(db)
         self.patient_repo = PatientRepository(db)
         self.device_repo = DeviceRepository(db)
+        self.plan_repo = ExercisePlanRepository(db)
 
     def create_session(self, payload: SessionCreate) -> RehabilitationSession:
         if self.patient_repo.get_by_id(payload.patient_id) is None:
@@ -33,10 +35,19 @@ class SessionService:
                 raise NotFoundError(f"Device '{payload.device_id}' not found.")
             if device.status == "retired":
                 raise ConflictError(f"Device '{payload.device_id}' is retired.")
+        if payload.exercise_plan_id is not None:
+            plan = self.plan_repo.get_by_id(payload.exercise_plan_id)
+            if plan is None:
+                raise NotFoundError(f"Exercise plan '{payload.exercise_plan_id}' not found.")
+            if plan.patient_id != payload.patient_id:
+                raise ConflictError(
+                    "Exercise plan does not belong to the specified patient."
+                )
 
         session_obj = RehabilitationSession(
             patient_id=payload.patient_id,
             device_id=payload.device_id,
+            exercise_plan_id=payload.exercise_plan_id,
             exercise_type=payload.exercise_type,
             affected_limb=payload.affected_limb,
             started_at=payload.started_at or utc_now(),

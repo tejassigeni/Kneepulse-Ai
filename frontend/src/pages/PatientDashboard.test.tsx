@@ -88,6 +88,7 @@ const METRICS = [
 ]
 
 function installMockApi(options?: { emptyPatients?: boolean }) {
+  window.localStorage.setItem('kneepulse_auth_token', 'patient-jwt')
   const symptomsList = [
     {
       id: 'sym-1',
@@ -115,6 +116,26 @@ function installMockApi(options?: { emptyPatients?: boolean }) {
         JSON.stringify({ status: 'ready', database: { ok: true, dialect: 'postgresql', latency_ms: 1.0, error: null } }),
         { status: 200 },
       )
+    }
+    if (url.endsWith('/auth/me') && method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          role: options?.emptyPatients ? 'admin' : 'patient',
+          actor_id: options?.emptyPatients ? null : 'pat-1',
+          user_id: 'usr-1',
+          email: 'demo@example.com',
+          display_name: options?.emptyPatients ? 'Admin' : 'Demo Rehab Patient',
+          subject: options?.emptyPatients ? 'admin' : 'patient:pat-1',
+          auth_enforced: true,
+        }),
+        { status: 200 },
+      )
+    }
+    if (url.endsWith('/patients/pat-1') && method === 'GET') {
+      return new Response(JSON.stringify(PATIENT), { status: 200 })
+    }
+    if (url.endsWith('/patients/pat-1/plans') && method === 'GET') {
+      return new Response(JSON.stringify([]), { status: 200 })
     }
     if (url.includes('/patients?') && method === 'GET') {
       const items = options?.emptyPatients ? [] : [PATIENT]
@@ -241,7 +262,10 @@ function installMockApi(options?: { emptyPatients?: boolean }) {
   return fetchMock
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  window.localStorage.clear()
+  vi.unstubAllGlobals()
+})
 
 describe('Patient Dashboard Application', () => {
   it('renders overview KPIs, alerts, and experimental forecast from API', async () => {

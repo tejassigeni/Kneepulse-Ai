@@ -90,6 +90,7 @@ function mkMetrics(sessionId: string, rom: number, cons: number) {
 }
 
 function installPhysioMock() {
+  window.localStorage.setItem('kneepulse_auth_token', 'physio-scoped-jwt')
   let anomaly = {
     id: 'anom-1',
     patient_id: 'pat-1',
@@ -120,6 +121,26 @@ function installPhysioMock() {
         JSON.stringify({ status: 'ready', database: { ok: true, dialect: 'postgresql', latency_ms: 1.0, error: null } }),
         { status: 200 },
       )
+    }
+    if (url.endsWith('/auth/me') && method === 'GET') {
+      return new Response(
+        JSON.stringify({
+          role: 'physiotherapist',
+          actor_id: 'pt-1',
+          user_id: 'usr-pt-1',
+          email: 'pt1@clinic.dev',
+          display_name: 'Dr. Morgan Patel',
+          subject: 'physiotherapist:pt-1',
+          auth_enforced: true,
+        }),
+        { status: 200 },
+      )
+    }
+    if (url.endsWith('/physiotherapists/pt-1') && method === 'GET') {
+      return new Response(JSON.stringify(PHYSIO), { status: 200 })
+    }
+    if (url.endsWith('/patients/pat-1/plans') && method === 'GET') {
+      return new Response(JSON.stringify([]), { status: 200 })
     }
     if (url.endsWith('/auth/token') && method === 'POST') {
       return new Response(
@@ -238,6 +259,7 @@ function installPhysioMock() {
 }
 
 afterEach(() => {
+  window.localStorage.clear()
   setAuthToken(null)
   vi.unstubAllGlobals()
 })
@@ -279,7 +301,7 @@ describe('Physiotherapist Portal Application', () => {
     await waitFor(() => expect(screen.getByText('-43.0°')).toBeInTheDocument())
 
     // Anomaly Reports tab + triage review
-    fireEvent.click(screen.getByRole('button', { name: 'Anomaly Reports' }))
+    fireEvent.click(screen.getByRole('button', { name: 'AI Anomaly Reports' }))
     expect(screen.getByText('rom_drop')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(screen.getByText('Anomaly marked as confirmed.')).toBeInTheDocument())

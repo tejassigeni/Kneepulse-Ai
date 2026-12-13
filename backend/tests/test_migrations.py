@@ -20,6 +20,9 @@ EXPECTED_TABLES = {
     "anomaly_events",
     "prediction_results",
     "symptom_reports",
+    "user_accounts",
+    "revoked_tokens",
+    "exercise_plans",
     "alembic_version",
 }
 

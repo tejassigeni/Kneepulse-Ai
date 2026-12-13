@@ -42,6 +42,7 @@ def test_end_to_end_simulation_to_postgresql(monkeypatch):
 
     sys.path.insert(0, str(BACKEND_DIR))
     monkeypatch.setenv("DATABASE_URL", test_db_url)
+    monkeypatch.setenv("AUTH_ENFORCE", "false")
 
     from alembic import command
     from alembic.config import Config

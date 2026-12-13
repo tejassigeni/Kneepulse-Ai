@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   ApiError,
   patientsApi,
+  plansApi,
   sessionsApi,
   type AnomalyEvent,
+  type ExercisePlan,
   type Patient,
   type PatientBaseline,
   type PatientPhysiotherapist,
@@ -19,6 +21,7 @@ export interface PatientDashboardState {
   selectedPatientId: string | null
   selectedPatient: Patient | null
   setSelectedPatientId: (id: string) => void
+  plans: ExercisePlan[]
   sessions: RehabilitationSession[]
   selectedSessionId: string | null
   setSelectedSessionId: (id: string) => void
@@ -47,9 +50,10 @@ function errMsg(err: unknown): string {
   return 'Request failed'
 }
 
-export function usePatientDashboard(): PatientDashboardState {
+export function usePatientDashboard(actorId: string | null = null): PatientDashboardState {
   const [patients, setPatients] = useState<Patient[]>([])
-  const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(null)
+  const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(actorId)
+  const [plans, setPlans] = useState<ExercisePlan[]>([])
   const [sessions, setSessions] = useState<RehabilitationSession[]>([])
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null)
   const [metricsBySessionId, setMetricsBySessionId] = useState<Record<string, ParsedSessionMetrics>>({})
@@ -64,7 +68,8 @@ export function usePatientDashboard(): PatientDashboardState {
   const [actionMessage, setActionMessage] = useState<string | null>(null)
 
   const loadPatientBundle = useCallback(async (patientId: string) => {
-    const [sesPage, baseRes, anomPage, predPage, team] = await Promise.all([
+    const [planList, sesPage, baseRes, anomPage, predPage, team] = await Promise.all([
+      plansApi.listForPatient(patientId),
       patientsApi.sessions(patientId, 100, 0),
       patientsApi.baseline(patientId),
       patientsApi.anomalies(patientId, 100, 0),
@@ -93,6 +98,7 @@ export function usePatientDashboard(): PatientDashboardState {
       symptomsMap[entry.id] = entry.symptoms
     }
 
+    setPlans(planList)
     setSessions(orderedSessions)
     setSelectedSessionId((prev) =>
       prev && orderedSessions.some((s) => s.id === prev) ? prev : (orderedSessions[0]?.id ?? null),
@@ -109,16 +115,25 @@ export function usePatientDashboard(): PatientDashboardState {
     setLoading(true)
     setError(null)
     try {
-      const pPage = await patientsApi.list(100, 0)
-      setPatients(pPage.items)
+      let targetPatients: Patient[]
+      if (actorId) {
+        const single = await patientsApi.get(actorId)
+        targetPatients = [single]
+      } else {
+        const pPage = await patientsApi.list(100, 0)
+        targetPatients = pPage.items
+      }
+      setPatients(targetPatients)
       const targetId =
-        selectedPatientId && pPage.items.some((p) => p.id === selectedPatientId)
+        actorId ??
+        (selectedPatientId && targetPatients.some((p) => p.id === selectedPatientId)
           ? selectedPatientId
-          : (pPage.items[0]?.id ?? null)
+          : (targetPatients[0]?.id ?? null))
       setSelectedPatientIdState(targetId)
       if (targetId) {
         await loadPatientBundle(targetId)
       } else {
+        setPlans([])
         setSessions([])
         setSelectedSessionId(null)
         setMetricsBySessionId({})
@@ -133,16 +148,23 @@ export function usePatientDashboard(): PatientDashboardState {
     } finally {
       setLoading(false)
     }
-  }, [loadPatientBundle, selectedPatientId])
+  }, [actorId, loadPatientBundle, selectedPatientId])
 
   useEffect(() => {
     let cancelled = false
     async function init() {
       try {
-        const pPage = await patientsApi.list(100, 0)
+        let targetPatients: Patient[]
+        if (actorId) {
+          const single = await patientsApi.get(actorId)
+          targetPatients = [single]
+        } else {
+          const pPage = await patientsApi.list(100, 0)
+          targetPatients = pPage.items
+        }
         if (cancelled) return
-        setPatients(pPage.items)
-        const firstId = pPage.items[0]?.id ?? null
+        setPatients(targetPatients)
+        const firstId = actorId ?? targetPatients[0]?.id ?? null
         setSelectedPatientIdState(firstId)
         if (firstId) {
           await loadPatientBundle(firstId)
@@ -157,7 +179,7 @@ export function usePatientDashboard(): PatientDashboardState {
     return () => {
       cancelled = true
     }
-  }, [loadPatientBundle])
+  }, [actorId, loadPatientBundle])
 
   const setSelectedPatientId = useCallback(
     (id: string) => {
@@ -257,6 +279,7 @@ export function usePatientDashboard(): PatientDashboardState {
     selectedPatientId,
     selectedPatient,
     setSelectedPatientId,
+    plans,
     sessions,
     selectedSessionId,
     setSelectedSessionId,

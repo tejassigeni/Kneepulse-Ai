@@ -8,6 +8,7 @@ import pytest
 # (e.g. a real PostgreSQL instance for integration runs).
 _TEST_DB = Path(__file__).parent / ".test.sqlite3"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_TEST_DB}")
+os.environ["AUTH_ENFORCE"] = "false"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
@@ -31,7 +32,16 @@ def _setup_schema():
     engine = get_engine()
     if engine.dialect.name == "sqlite" and _TEST_DB.exists():
         _TEST_DB.unlink()
-    Base.metadata.create_all(bind=engine)
+    if engine.dialect.name == "postgresql":
+        from alembic import command
+        from alembic.config import Config
+
+        cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
+        cfg.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
+        command.upgrade(cfg, "head")
+    else:
+        Base.metadata.create_all(bind=engine)
     yield
     current_engine = get_engine()
     if current_engine.dialect.name == "sqlite":

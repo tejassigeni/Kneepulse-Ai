@@ -174,3 +174,4 @@ class SessionProcessingResult:
     repetitions: list[RepetitionMetrics]
     summary_metrics: dict[str, float]
     metric_records: list[MetricRecord]
+    performance_score: dict | None = None

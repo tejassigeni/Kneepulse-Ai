@@ -59,6 +59,12 @@ class Patient(Base):
         back_populates="patient",
         foreign_keys="[PredictionResult.patient_id]",
     )
+    exercise_plans: Mapped[list[ExercisePlan]] = relationship(
+        back_populates="patient", cascade="all, delete-orphan"
+    )
+    user_account: Mapped[UserAccount | None] = relationship(
+        back_populates="patient", cascade="all, delete-orphan", uselist=False
+    )
 
 
 class Physiotherapist(Base):
@@ -78,6 +84,10 @@ class Physiotherapist(Base):
 
     assignments: Mapped[list[PatientPhysiotherapistAssignment]] = relationship(
         back_populates="physiotherapist", cascade="all, delete-orphan"
+    )
+    exercise_plans: Mapped[list[ExercisePlan]] = relationship(back_populates="physiotherapist")
+    user_account: Mapped[UserAccount | None] = relationship(
+        back_populates="physiotherapist", cascade="all, delete-orphan", uselist=False
     )
 
 
@@ -164,6 +174,12 @@ class RehabilitationSession(Base):
         index=True,
         nullable=True,
     )
+    exercise_plan_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("exercise_plans.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     exercise_type: Mapped[str] = mapped_column(
         String(64), default="seated_knee_flexion_extension", nullable=False
     )
@@ -184,6 +200,7 @@ class RehabilitationSession(Base):
 
     patient: Mapped[Patient] = relationship(back_populates="sessions")
     device: Mapped[SensorDevice | None] = relationship(back_populates="sessions")
+    exercise_plan: Mapped[ExercisePlan | None] = relationship(back_populates="sessions")
     raw_samples: Mapped[list[RawSensorSample]] = relationship(back_populates="session")
     processed_metrics: Mapped[list[ProcessedSessionMetric]] = relationship(
         back_populates="session", cascade="all, delete-orphan"
@@ -416,3 +433,140 @@ class SymptomReport(Base):
     )
 
     session: Mapped[RehabilitationSession] = relationship(back_populates="symptom_reports")
+
+
+class UserAccount(Base):
+    """Authentication identity separate from Patient/Physiotherapist clinical profile records."""
+
+    __tablename__ = "user_accounts"
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('patient', 'physiotherapist', 'admin')",
+            name="user_account_role_valid",
+        ),
+        CheckConstraint(
+            "(role = 'patient' AND patient_id IS NOT NULL AND physiotherapist_id IS NULL) OR "
+            "(role = 'physiotherapist' AND physiotherapist_id IS NOT NULL AND patient_id IS NULL) OR "
+            "(role = 'admin' AND patient_id IS NULL AND physiotherapist_id IS NULL)",
+            name="user_account_role_profile_exclusive",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    patient_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+    physiotherapist_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("physiotherapists.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=True,
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    patient: Mapped[Patient | None] = relationship(back_populates="user_account")
+    physiotherapist: Mapped[Physiotherapist | None] = relationship(back_populates="user_account")
+
+
+class RevokedToken(Base):
+    """Explicitly logged-out Bearer token identifiers rejected until expiry."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revoked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=False
+    )
+
+
+class ExercisePlan(Base):
+    """Clinician-configured exercise plan and movement targets assigned to a patient."""
+
+    __tablename__ = "exercise_plans"
+    __table_args__ = (
+        CheckConstraint("affected_limb IN ('left', 'right')", name="plan_limb_valid"),
+        CheckConstraint(
+            "status IN ('active', 'paused', 'completed', 'archived')",
+            name="plan_status_valid",
+        ),
+        CheckConstraint(
+            "target_repetitions > 0 AND target_repetitions <= 200",
+            name="plan_target_reps_valid",
+        ),
+        CheckConstraint(
+            "target_rom_deg > 0 AND target_rom_deg <= 160",
+            name="plan_target_rom_valid",
+        ),
+        CheckConstraint(
+            "target_max_flexion_deg > 0 AND target_max_flexion_deg <= 160",
+            name="plan_target_flexion_valid",
+        ),
+        CheckConstraint(
+            "target_min_extension_deg >= 0 AND target_min_extension_deg <= 120",
+            name="plan_target_extension_valid",
+        ),
+        CheckConstraint(
+            "target_rep_duration_s >= 0.5 AND target_rep_duration_s <= 30",
+            name="plan_target_duration_valid",
+        ),
+        CheckConstraint(
+            "target_sessions_per_week >= 1 AND target_sessions_per_week <= 21",
+            name="plan_target_weekly_valid",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    physiotherapist_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("physiotherapists.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    exercise_type: Mapped[str] = mapped_column(
+        String(64), default="seated_knee_flexion_extension", nullable=False
+    )
+    affected_limb: Mapped[str] = mapped_column(String(16), nullable=False)
+    instructions: Mapped[str] = mapped_column(Text, nullable=False)
+    target_repetitions: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    target_rom_deg: Mapped[float] = mapped_column(Double, default=80.0, nullable=False)
+    target_max_flexion_deg: Mapped[float] = mapped_column(Double, default=90.0, nullable=False)
+    target_min_extension_deg: Mapped[float] = mapped_column(Double, default=10.0, nullable=False)
+    target_rep_duration_s: Mapped[float] = mapped_column(Double, default=3.5, nullable=False)
+    target_sessions_per_week: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
+    clinician_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="active", index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    patient: Mapped[Patient] = relationship(back_populates="exercise_plans")
+    physiotherapist: Mapped[Physiotherapist | None] = relationship(back_populates="exercise_plans")
+    sessions: Mapped[list[RehabilitationSession]] = relationship(back_populates="exercise_plan")

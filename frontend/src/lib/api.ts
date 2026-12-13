@@ -3,7 +3,10 @@
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1'
 
+export const WS_BASE_URL: string = API_BASE_URL.replace(/^http/, 'ws')
+
 let authToken: string | null = null
+let unauthorizedHandler: (() => void) | null = null
 
 export function setAuthToken(token: string | null): void {
   authToken = token
@@ -11,6 +14,10 @@ export function setAuthToken(token: string | null): void {
 
 export function getAuthToken(): string | null {
   return authToken
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
 }
 
 export class ApiError extends Error {
@@ -34,6 +41,15 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   })
   const body = await res.json().catch(() => null)
   if (!res.ok) {
+    if (
+      res.status === 401 &&
+      authToken &&
+      !path.startsWith('/auth/login') &&
+      !path.startsWith('/auth/register') &&
+      unauthorizedHandler
+    ) {
+      unauthorizedHandler()
+    }
     const detail =
       body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
         ? body.detail
@@ -115,6 +131,7 @@ export interface RehabilitationSession {
   id: string
   patient_id: string
   device_id: string | null
+  exercise_plan_id?: string | null
   exercise_type: string
   affected_limb: 'left' | 'right'
   started_at: string
@@ -124,6 +141,110 @@ export interface RehabilitationSession {
   notes: string | null
   created_at: string
   updated_at: string
+}
+
+export interface SessionCreate {
+  patient_id: string
+  device_id?: string | null
+  exercise_plan_id?: string | null
+  exercise_type?: 'seated_knee_flexion_extension'
+  affected_limb: 'left' | 'right'
+  data_source: 'simulator' | 'recorded_dataset' | 'esp32'
+  notes?: string | null
+}
+
+export interface ExercisePlan {
+  id: string
+  patient_id: string
+  physiotherapist_id: string | null
+  title: string
+  exercise_type: string
+  affected_limb: 'left' | 'right'
+  instructions: string
+  target_repetitions: number
+  target_rom_deg: number
+  target_max_flexion_deg: number
+  target_min_extension_deg: number
+  target_rep_duration_s: number
+  target_sessions_per_week: number
+  clinician_notes: string | null
+  status: 'active' | 'paused' | 'completed' | 'archived'
+  created_at: string
+  updated_at: string
+}
+
+export interface ExercisePlanCreate {
+  patient_id: string
+  physiotherapist_id?: string | null
+  title: string
+  exercise_type?: 'seated_knee_flexion_extension'
+  affected_limb: 'left' | 'right'
+  instructions: string
+  target_repetitions: number
+  target_rom_deg: number
+  target_max_flexion_deg: number
+  target_min_extension_deg: number
+  target_rep_duration_s: number
+  target_sessions_per_week: number
+  clinician_notes?: string | null
+  status?: 'active' | 'paused' | 'completed' | 'archived'
+}
+
+export type ExercisePlanUpdate = Partial<Omit<ExercisePlanCreate, 'patient_id' | 'physiotherapist_id'>>
+
+export interface ScoreComponent {
+  name: string
+  label: string
+  score_0_100: number
+  weight: number
+  weighted_points: number
+  measured_summary: string
+  target_summary: string
+  explanation: string
+}
+
+export interface ExercisePerformanceScore {
+  status: 'computed' | 'insufficient_data'
+  overall_score: number | null
+  formula_summary: string
+  components: ScoreComponent[]
+  disclaimer: string
+  targets_used: Record<string, unknown>
+}
+
+export interface LiveFeedbackEvent {
+  code: string
+  severity: 'info' | 'positive' | 'attention' | 'warning'
+  message: string
+  timestamp_s: number
+  detail: string | null
+}
+
+export interface LiveTelemetrySnapshot {
+  timestamp_s: number
+  elapsed_s: number
+  knee_angle_deg: number
+  knee_velocity_dps: number
+  phase: 'calibrating' | 'rest' | 'flexion' | 'extension' | 'paused'
+  repetition_count: number
+  current_rep_duration_s: number
+  measured_rom_deg: number
+  max_flexion_deg: number
+  min_extension_deg: number
+  movement_speed_dps: number
+  consistency_score: number
+  data_quality: {
+    status: string
+    dropped_pct: number
+    sampling_rate_hz: number
+    sample_count: number
+  }
+  calibration: {
+    is_calibrated: boolean
+    thigh_status: string
+    shank_status: string
+  }
+  feedback: LiveFeedbackEvent[]
 }
 
 export interface ProcessedMetric {
@@ -147,6 +268,7 @@ export interface SessionProcessResponse {
   shank_calibration: Record<string, unknown>
   repetitions: Record<string, unknown>[]
   summary_metrics: Record<string, number>
+  performance_score?: ExercisePerformanceScore | null
   metrics: ProcessedMetric[]
 }
 
@@ -247,8 +369,47 @@ export interface TokenResponse {
 export interface PrincipalInfo {
   role: Role
   actor_id: string | null
+  user_id?: string | null
+  email?: string | null
+  display_name?: string | null
   subject: string
   auth_enforced: boolean
+}
+
+export interface AuthUser {
+  user_id: string | null
+  email: string | null
+  role: Role
+  actor_id: string | null
+  display_name: string
+}
+
+export interface AuthSessionResponse {
+  access_token: string
+  token_type: string
+  expires_in_seconds: number
+  user: AuthUser
+}
+
+export interface ForgotPasswordResponse {
+  status: string
+  message: string
+  development_note: string | null
+}
+
+export interface SessionSummaryResponse {
+  session: RehabilitationSession
+  plan: ExercisePlan | null
+  is_simulated: boolean
+  duration_s: number
+  total_repetitions: number
+  average_rom_deg: number | null
+  max_measured_rom_deg: number | null
+  movement_consistency_score: number | null
+  performance_score: ExercisePerformanceScore | null
+  anomalies: AnomalyEvent[]
+  previous_session_comparison: SessionComparison | null
+  baseline_comparison: PatientBaseline | null
 }
 
 export interface PhysiotherapistPatient {
@@ -310,7 +471,9 @@ export const patientsApi = {
 }
 
 export const sessionsApi = {
+  create: (payload: SessionCreate) => apiPost<RehabilitationSession>('/sessions', payload),
   metrics: (id: string) => apiGet<ProcessedMetric[]>(`/sessions/${id}/metrics`),
+  summary: (id: string) => apiGet<SessionSummaryResponse>(`/sessions/${id}/summary`),
   process: (id: string) => apiPost<SessionProcessResponse>(`/sessions/${id}/process`),
   detectAnomalies: (id: string) =>
     apiPost<SessionAnomalyAnalysisResponse>(`/sessions/${id}/anomalies/detect`),
@@ -319,7 +482,25 @@ export const sessionsApi = {
     apiPost<SymptomReport>(`/sessions/${id}/symptoms`, payload),
 }
 
+export const plansApi = {
+  listForPatient: (patientId: string) => apiGet<ExercisePlan[]>(`/patients/${patientId}/plans`),
+  get: (planId: string) => apiGet<ExercisePlan>(`/plans/${planId}`),
+  create: (payload: ExercisePlanCreate) => apiPost<ExercisePlan>('/plans', payload),
+  update: (planId: string, payload: ExercisePlanUpdate) =>
+    apiPatch<ExercisePlan>(`/plans/${planId}`, payload),
+}
+
 export const authApi = {
+  registerPatient: (payload: { email: string; password: string; display_name: string }) =>
+    apiPost<AuthSessionResponse>('/auth/register/patient', payload),
+  login: (payload: {
+    email: string
+    password: string
+    expected_role?: 'patient' | 'physiotherapist'
+  }) => apiPost<AuthSessionResponse>('/auth/login', payload),
+  logout: () => apiPost<{ status: string; detail: string }>('/auth/logout'),
+  forgotPassword: (payload: { email: string; role: 'patient' | 'physiotherapist' }) =>
+    apiPost<ForgotPasswordResponse>('/auth/forgot-password', payload),
   issueToken: (role: Role, actorId?: string | null) =>
     apiPost<TokenResponse>('/auth/token', { role, actor_id: actorId ?? null }),
   me: () => apiGet<PrincipalInfo>('/auth/me'),

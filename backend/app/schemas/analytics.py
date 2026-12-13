@@ -13,6 +13,8 @@ from app.schemas.common import (
     ReviewStatus,
     ValidationStatus,
 )
+from app.schemas.plan import ExercisePlanRead
+from app.schemas.session import SessionRead
 
 
 class ProcessedMetricRead(ORMModel):
@@ -73,6 +75,7 @@ class SessionProcessResponse(BaseModel):
     shank_calibration: dict[str, Any]
     repetitions: list[dict[str, Any]]
     summary_metrics: dict[str, float]
+    performance_score: dict[str, Any] | None = None
     metrics: list[ProcessedMetricRead]
 
 
@@ -112,3 +115,18 @@ class PredictionGenerationResponse(BaseModel):
     validation_status: ValidationStatus
     disclaimer: str
     predictions: list[PredictionResultRead]
+
+
+class SessionSummaryResponse(BaseModel):
+    session: SessionRead
+    plan: ExercisePlanRead | None = None
+    is_simulated: bool
+    duration_s: float
+    total_repetitions: int
+    average_rom_deg: float | None
+    max_measured_rom_deg: float | None
+    movement_consistency_score: float | None
+    performance_score: dict[str, Any] | None
+    anomalies: list[AnomalyEventRead]
+    previous_session_comparison: SessionComparisonResponse | None = None
+    baseline_comparison: PatientBaselineResponse | None = None
