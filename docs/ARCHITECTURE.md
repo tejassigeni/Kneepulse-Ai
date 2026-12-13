@@ -65,3 +65,7 @@ flowchart LR
   separate React Physiotherapist Portal (`/physio`, `/physio/patient`) with caseload overview,
   history/analytics, session comparison, anomaly review triage, experimental predictions, and
   progress reports. See [rbac-security.md](architecture/rbac-security.md).
+- **Phase 8** — Integration, accuracy & ML evaluation: PostgreSQL cross-module integration and
+  resilience tests (`tests/integration/`), quantitative signal-processing & ML evaluation suite,
+  and reproducible end-to-end demonstration runner (`tools/demo/run_demo.py`). See
+  [integration-evaluation-report.md](testing/integration-evaluation-report.md).

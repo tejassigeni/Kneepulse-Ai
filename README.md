@@ -3,8 +3,8 @@
 Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → ESP32 → backend
 → signal processing → personalised ML → patient & physiotherapist dashboards.
 
-> **Status:** software-first development using simulated data. Not a medical device and not
-> clinically validated. Authentication/RBAC is deferred to a later milestone. See
+> **Status:** software-first development using simulated and synthetic data (Phases 1–8 complete). Not a medical device and not
+> clinically validated. Role-based access control (`AUTH_ENFORCE`) is implemented and opt-in for local dev. See
 > [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 
 ## Repository layout (modular monolith, single repo)
@@ -17,7 +17,9 @@ Intelligent knee rehabilitation monitoring: two-IMU (thigh + shin) wearable → 
 | `sensor_simulator/` | Two-IMU (thigh + shank) simulator, 7 scenarios, CSV/JSON/plot exporters, API client & CLI |
 | `processing/` | Independent signal processing (`kneepulse-processing`): validation, filtering, calibration, orientation, ROM & rep metrics |
 | `ml/` | Independent AI/ML (`kneepulse-ml`): personalised baselines, anomaly detection, classification, experimental prediction |
-| `docs/` | Architecture, database schema, sensor contract v1.0, signal processing, ML engine, API reference, simulator testing |
+| `tests/integration/` | Cross-module PostgreSQL end-to-end, resilience, and quantitative accuracy/ML evaluation suite |
+| `tools/demo/` | Reproducible end-to-end demonstration and benchmark runner (`run_demo.py`) |
+| `docs/` | Architecture, database schema, sensor contract v1.0, signal processing, ML engine, API reference, integration/evaluation report |
 | *(later)* `firmware/` | Added in Phase 9 |
 
 ## Prerequisites (Windows PowerShell)
@@ -84,12 +86,15 @@ cd backend; python -m uv run pytest tests -v
 $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse"
 cd backend; python -m uv run pytest tests -v
 
-# Backend + Simulator + Processing + ML lint
-python -m uv run ruff check backend sensor_simulator processing ml tools
+# Backend + Simulator + Processing + ML + Tools + Tests lint
+python -m uv run ruff check backend sensor_simulator processing ml tools tests
 
-# Simulator, Processing & ML tests (including PostgreSQL E2E)
+# Simulator, Processing, ML & Cross-Module Phase 8 Integration tests (PostgreSQL required for tests/integration)
 $env:TEST_DATABASE_URL="postgresql+psycopg://postgres:@127.0.0.1:<port>/kneepulse_test"
-python -m uv run pytest sensor_simulator/tests processing/tests ml/tests -v
+python -m uv run pytest sensor_simulator/tests processing/tests ml/tests tests/integration -v
+
+# Reproducible End-to-End Product Demo + Accuracy/ML Evaluation Benchmarks (live backend + frontend)
+python -m uv run python tools/demo/run_demo.py --evaluate
 
 # Frontend tests, build, lint
 cd frontend; npm test; npm run build; npm run lint
@@ -112,4 +117,5 @@ python -m uv run python -m sensor_simulator run --scenario normal --repetitions 
 - [RBAC & Security Architecture](docs/architecture/rbac-security.md)
 - [API Reference (`/api/v1`)](docs/api/api-reference.md)
 - [Simulator Testing Guide](docs/testing/simulator-testing.md)
+- [Integration & Evaluation Report](docs/testing/integration-evaluation-report.md)
 - [Architecture Overview](docs/ARCHITECTURE.md)
