@@ -10,6 +10,8 @@ from ml.anomaly import (
     compare_sessions,
 )
 from ml.baseline import (
+    ComparableBaselineResult,
+    ExcludedBaselineSession,
     FeatureBaseline,
     PatientBaseline,
     PersonalisedBaselineEngine,
@@ -38,7 +40,9 @@ __all__ = [
     "EXPERIMENTAL_DISCLAIMER",
     "MODEL_VERSION",
     "ClassificationEvaluation",
+    "ComparableBaselineResult",
     "DetectedAnomaly",
+    "ExcludedBaselineSession",
     "ExperimentalPerformancePredictor",
     "FeatureBaseline",
     "InsufficientFeatureDataError",

@@ -195,9 +195,10 @@ export type ExercisePlanUpdate = Partial<Omit<ExercisePlanCreate, 'patient_id' |
 export interface ScoreComponent {
   name: string
   label: string
-  score_0_100: number
+  available?: boolean
+  score_0_100: number | null
   weight: number
-  weighted_points: number
+  weighted_points: number | null
   measured_summary: string
   target_summary: string
   explanation: string
@@ -206,10 +207,176 @@ export interface ScoreComponent {
 export interface ExercisePerformanceScore {
   status: 'computed' | 'insufficient_data'
   overall_score: number | null
+  category_code?: string
+  category_label?: string
+  category_description?: string
+  config_version?: string
   formula_summary: string
   components: ScoreComponent[]
+  effective_weights?: Record<string, number>
+  missing_components?: string[]
   disclaimer: string
   targets_used: Record<string, unknown>
+}
+
+export interface BaselineComparisonRow {
+  metric_name: string
+  label: string
+  unit: string
+  current_value: number | null
+  baseline_mean: number | null
+  baseline_std: number | null
+  baseline_mad: number | null
+  prescribed_target: number | null
+  target_range_label: string | null
+  abs_diff_baseline: number | null
+  pct_diff_baseline: number | null
+  abs_diff_target: number | null
+  pct_diff_target: number | null
+  status: string
+  rule_id: string
+  plain_english: string
+}
+
+export interface InterpretationItem {
+  rule_id: string
+  metric_name: string
+  title: string
+  status?: string
+  statement: string
+  evidence: Record<string, unknown>
+}
+
+export interface PerformanceReportSnapshot {
+  report_version: string
+  session: {
+    id: string
+    patient_id: string
+    exercise_type: string
+    affected_limb: 'left' | 'right'
+    started_at: string
+    ended_at: string | null
+    duration_s: number
+    data_source: string
+    status: string
+    notes: string | null
+  }
+  plan: Record<string, unknown> | null
+  overall_summary: {
+    overall_score: number | null
+    score_status: string
+    category_code: string
+    category_label: string
+    category_description: string
+    session_date: string
+    affected_limb: string
+    exercise_type: string
+    data_source: string
+    is_simulated: boolean
+    duration_s: number
+    total_repetitions: number
+    average_rom_deg: number | null
+    max_measured_rom_deg: number | null
+    plain_english_assessment: string
+  }
+  performance_score: ExercisePerformanceScore
+  baseline_comparison: {
+    status: 'established' | 'building' | 'insufficient_data'
+    baseline_version: string
+    min_sessions_required: number
+    included_session_count: number
+    comparable_candidates: number
+    excluded_sessions: { session_id: string; started_at: string; reason: string }[]
+    baseline_note: string
+    features: Record<string, FeatureBaseline>
+    rows: BaselineComparisonRow[]
+  }
+  movement_analysis: {
+    rom: Record<string, number | null>
+    repetition_consistency: Record<string, number | null>
+    movement_speed: Record<string, number | null>
+    tempo_consistency: Record<string, number | null>
+    repetition_completion: Record<string, number | null>
+    phase_analysis: {
+      pause_count: number
+      smoothness_rms_jerk: number | null
+      summary: string
+    }
+    data_quality: {
+      status: string
+      dropped_pct: number
+      gap_count: number
+      estimated_fs_hz: number
+    }
+  }
+  what_went_well: InterpretationItem[]
+  areas_requiring_attention: InterpretationItem[]
+  ai_insights: {
+    baseline_analysis: Record<string, unknown>
+    anomaly_detection: {
+      anomalies_count: number
+      events: Record<string, unknown>[]
+      explanation: string
+    }
+    movement_classification: {
+      predicted_class: string
+      confidence_pct: number | null
+      class_probabilities: Record<string, number>
+      model_version: string
+      validation_status: string
+      explanation: string
+    } | null
+    experimental_prediction: {
+      available: boolean
+      predictions: Record<string, unknown>[]
+      validation_status: string
+      note: string
+    }
+  }
+  recommended_next_steps: {
+    plan_guidance: string
+    discussion_topics: string[]
+    safety_note: string
+  }
+  interpretation_rules_triggered: (InterpretationItem & { section: string })[]
+  clinical_safety_disclaimer: string
+}
+
+export interface PerformanceReport {
+  id: string
+  session_id: string
+  patient_id: string
+  report_version: string
+  scoring_config_version: string
+  baseline_version: string
+  target_config_version: string
+  overall_score: number | null
+  score_category: string
+  data_quality_status: 'good' | 'fair' | 'degraded' | 'insufficient'
+  report_snapshot: PerformanceReportSnapshot
+  clinician_notes: string | null
+  review_status: 'unreviewed' | 'reviewed' | 'needs_follow_up'
+  reviewed_by_physiotherapist_id: string | null
+  reviewed_at: string | null
+  generated_at: string
+  created_at: string
+  updated_at: string
+}
+
+export interface PerformanceReportListItem {
+  id: string
+  session_id: string
+  patient_id: string
+  report_version: string
+  scoring_config_version: string
+  baseline_version: string
+  target_config_version: string
+  overall_score: number | null
+  score_category: string
+  data_quality_status: 'good' | 'fair' | 'degraded' | 'insufficient'
+  review_status: 'unreviewed' | 'reviewed' | 'needs_follow_up'
+  clinician_notes: string | null
+  generated_at: string
 }
 
 export interface LiveFeedbackEvent {
@@ -518,4 +685,25 @@ export const analyticsApi = {
     apiGet<SessionComparison>(`/sessions/${sessionAId}/compare/${sessionBId}`),
   reviewAnomaly: (anomalyId: string, reviewStatus: AnomalyEvent['review_status']) =>
     apiPatch<AnomalyEvent>(`/anomalies/${anomalyId}/review`, { review_status: reviewStatus }),
+}
+
+export const reportsApi = {
+  getForSession: (sessionId: string) =>
+    apiGet<PerformanceReport>(`/sessions/${sessionId}/performance-report`),
+  generateForSession: (
+    sessionId: string,
+    payload?: { weights?: Record<string, number>; scoring_config_version?: string },
+  ) => apiPost<PerformanceReport>(`/sessions/${sessionId}/performance-report/generate`, payload),
+  listForPatient: (patientId: string, limit = 50, offset = 0, sessionId?: string) => {
+    const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (sessionId) qs.set('session_id', sessionId)
+    return apiGet<PaginatedResponse<PerformanceReportListItem>>(
+      `/patients/${patientId}/performance-reports?${qs.toString()}`,
+    )
+  },
+  getById: (reportId: string) => apiGet<PerformanceReport>(`/performance-reports/${reportId}`),
+  review: (
+    reportId: string,
+    payload: { review_status: PerformanceReport['review_status']; clinician_notes?: string | null },
+  ) => apiPatch<PerformanceReport>(`/performance-reports/${reportId}/review`, payload),
 }

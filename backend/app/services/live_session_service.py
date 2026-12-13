@@ -20,6 +20,7 @@ from app.schemas.sensor import SensorSampleBatchIn, SensorSampleIn
 from app.schemas.session import SessionUpdate
 from app.services.analytics_service import AnalyticsService
 from app.services.ml_service import MLService
+from app.services.performance_report_service import PerformanceReportService
 from app.services.processing_service import ProcessingService
 from app.services.sensor_ingestion_service import SensorIngestionService
 from app.services.session_service import SessionService
@@ -185,9 +186,13 @@ class LiveSessionCoordinator:
             pass
 
         summary = AnalyticsService(self.db).build_session_summary(self.session_id)
+        report = PerformanceReportService(self.db).get_or_generate_for_session(
+            self.session_id, regenerate=True
+        )
         return {
             "type": "session_complete",
             "completed_cleanly": True,
             "final_feedback": completed_ev,
+            "performance_report_id": str(report.id),
             "summary": summary.model_dump(mode="json"),
         }

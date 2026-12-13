@@ -193,4 +193,11 @@ Returns `SessionProcessResponse` with `validation`, `thigh_calibration`, `shank_
 ### Live Exercise Session WebSocket (`/api/v1/ws/sessions/{session_id}/live?token=<jwt>`)
 - Authenticates Bearer token and verifies active session ownership/assignment (`4401`/`4403`/`4404`/`4409` on rejection).
 - Client sends initial `{"action": "start", "source": "simulator" | "recorded_dataset", "scenario": "...", "sampling_rate_hz": 25.0, "repetitions": 6, "speed_multiplier": 1.0}` and runtime controls (`"pause"`, `"resume"`, `"stop"`).
-- Backend streams `{"type": "telemetry", "is_simulated": true, "progress": 0..1, "data": LiveTelemetrySnapshot}` frames backed by real raw IMU ingestion + `LiveMovementProcessor`, and finishes with `{"type": "session_complete", "summary": SessionSummaryResponse}`.
+- Backend streams `{"type": "telemetry", "is_simulated": true, "progress": 0..1, "data": LiveTelemetrySnapshot}` frames backed by real raw IMU ingestion + `LiveMovementProcessor`, and finishes with `{"type": "session_complete", "performance_report_id": "...", "summary": SessionSummaryResponse}`.
+
+### Personalised Knee Performance Reports (`/api/v1/performance-reports`)
+- `GET /sessions/{id}/performance-report` → `200 OK` | `403` | `404` (fetches latest immutable report snapshot or generates and stores one)
+- `POST /sessions/{id}/performance-report/generate` → `201 Created` | `403` | `404` (generates and persists a new immutable 7-section `PerformanceReport` snapshot; custom `weights`/`scoring_config_version` require `physiotherapist`/`admin`)
+- `GET /patients/{id}/performance-reports?limit=50&offset=0&session_id=...` → `200 OK` | `403` | `404`
+- `GET /performance-reports/{report_id}` → `200 OK` | `403` | `404`
+- `PATCH /performance-reports/{report_id}/review` → `200 OK` | `403` | `404` (physiotherapist/admin only for assigned patient: updates `review_status` and `clinician_notes`)

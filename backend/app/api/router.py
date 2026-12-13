@@ -10,6 +10,7 @@ from app.api.routes import (
     patients,
     physiotherapists,
     plans,
+    reports,
     samples,
     sessions,
     symptoms,
@@ -26,5 +27,6 @@ api_router.include_router(devices.router)
 api_router.include_router(sessions.router)
 api_router.include_router(samples.router)
 api_router.include_router(analytics.router)
+api_router.include_router(reports.router)
 api_router.include_router(symptoms.router)
 api_router.include_router(live.router)

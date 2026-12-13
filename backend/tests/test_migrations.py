@@ -23,6 +23,7 @@ EXPECTED_TABLES = {
     "user_accounts",
     "revoked_tokens",
     "exercise_plans",
+    "performance_reports",
     "alembic_version",
 }
 

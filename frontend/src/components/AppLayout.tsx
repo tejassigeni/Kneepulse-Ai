@@ -135,6 +135,9 @@ export function AppLayout({
             <NavLink to="/patient/live" className={navLinkClass}>
               Live Exercise Session
             </NavLink>
+            <NavLink to="/patient/performance" className={navLinkClass}>
+              My Performance
+            </NavLink>
             <NavLink to="/patient/sessions" className={navLinkClass}>
               Sessions &amp; Reports
             </NavLink>

@@ -4,6 +4,7 @@ import { PerformanceScoreCard } from '../../components/PerformanceScoreCard'
 import { RecoveryTrendChart } from '../../components/RecoveryTrendChart'
 import { RomVisualisationCard } from '../../components/RomVisualisationCard'
 import { AnomalyReviewPanel } from '../../components/physio/AnomalyReviewPanel'
+import { DetailedPerformanceReportPanel } from '../../components/physio/DetailedPerformanceReportPanel'
 import { ExercisePlanEditor } from '../../components/physio/ExercisePlanEditor'
 import { ProgressReportPanel } from '../../components/physio/ProgressReportPanel'
 import { SessionComparisonCard } from '../../components/physio/SessionComparisonCard'
@@ -15,10 +16,11 @@ import {
   formatExerciseName,
 } from '../../lib/metrics'
 
-type WorkspaceTab = 'analytics' | 'plans' | 'compare' | 'anomalies' | 'predictions' | 'report'
+type WorkspaceTab = 'analytics' | 'perf_report' | 'plans' | 'compare' | 'anomalies' | 'predictions' | 'report'
 
 const TABS: { id: WorkspaceTab; label: string }[] = [
   { id: 'analytics', label: 'History & Analytics' },
+  { id: 'perf_report', label: 'Performance Report' },
   { id: 'plans', label: 'Exercise Plan & Targets' },
   { id: 'compare', label: 'Session Comparison' },
   { id: 'anomalies', label: 'AI Anomaly Reports' },
@@ -222,6 +224,10 @@ export function PhysioPatientWorkspacePage({ state }: { state: PhysioDashboardSt
             </div>
           </section>
         </div>
+      )}
+
+      {tab === 'perf_report' && (
+        <DetailedPerformanceReportPanel patientId={selectedPatient.id} sessions={sessions} />
       )}
 
       {tab === 'plans' && (

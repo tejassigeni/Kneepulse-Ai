@@ -59,6 +59,12 @@ export function PatientOverviewPage({ state }: { state: PatientDashboardState })
             Start Exercise Session
           </Link>
           <Link
+            to="/patient/performance"
+            className="rounded-lg border border-brand-200 bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+          >
+            My Performance Report
+          </Link>
+          <Link
             to="/patient/sessions"
             className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
           >

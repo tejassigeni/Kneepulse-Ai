@@ -62,6 +62,10 @@ class Patient(Base):
     exercise_plans: Mapped[list[ExercisePlan]] = relationship(
         back_populates="patient", cascade="all, delete-orphan"
     )
+    performance_reports: Mapped[list[PerformanceReport]] = relationship(
+        back_populates="patient",
+        foreign_keys="[PerformanceReport.patient_id]",
+    )
     user_account: Mapped[UserAccount | None] = relationship(
         back_populates="patient", cascade="all, delete-orphan", uselist=False
     )
@@ -215,6 +219,11 @@ class RehabilitationSession(Base):
     )
     symptom_reports: Mapped[list[SymptomReport]] = relationship(
         back_populates="session", cascade="all, delete-orphan"
+    )
+    performance_reports: Mapped[list[PerformanceReport]] = relationship(
+        back_populates="session",
+        foreign_keys="[PerformanceReport.session_id]",
+        cascade="all, delete-orphan",
     )
 
 
@@ -570,3 +579,76 @@ class ExercisePlan(Base):
     patient: Mapped[Patient] = relationship(back_populates="exercise_plans")
     physiotherapist: Mapped[Physiotherapist | None] = relationship(back_populates="exercise_plans")
     sessions: Mapped[list[RehabilitationSession]] = relationship(back_populates="exercise_plan")
+
+
+class PerformanceReport(Base):
+    """Immutable stored snapshot of a personalised knee performance report."""
+
+    __tablename__ = "performance_reports"
+    __table_args__ = (
+        CheckConstraint(
+            "data_quality_status IN ('good', 'fair', 'degraded', 'insufficient')",
+            name="perf_report_quality_valid",
+        ),
+        CheckConstraint(
+            "review_status IN ('unreviewed', 'reviewed', 'needs_follow_up')",
+            name="perf_report_review_status_valid",
+        ),
+        ForeignKeyConstraint(
+            ["session_id", "patient_id"],
+            ["rehabilitation_sessions.id", "rehabilitation_sessions.patient_id"],
+            name="fk_perf_report_session_patient_match",
+            ondelete="CASCADE",
+        ),
+        Index("ix_performance_reports_patient_generated", "patient_id", "generated_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("rehabilitation_sessions.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    patient_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("patients.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
+    report_version: Mapped[str] = mapped_column(String(32), default="1.0.0", nullable=False)
+    scoring_config_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    baseline_version: Mapped[str] = mapped_column(String(128), nullable=False)
+    target_config_version: Mapped[str] = mapped_column(String(128), nullable=False)
+    overall_score: Mapped[float | None] = mapped_column(Double, nullable=True)
+    score_category: Mapped[str] = mapped_column(String(64), nullable=False)
+    data_quality_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    report_snapshot: Mapped[dict] = mapped_column(JSONB_TYPE, nullable=False)
+    clinician_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_status: Mapped[str] = mapped_column(
+        String(32), default="unreviewed", index=True, nullable=False
+    )
+    reviewed_by_physiotherapist_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("physiotherapists.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    patient: Mapped[Patient] = relationship(
+        back_populates="performance_reports",
+        foreign_keys=[patient_id],
+    )
+    session: Mapped[RehabilitationSession] = relationship(
+        back_populates="performance_reports",
+        foreign_keys=[session_id],
+    )

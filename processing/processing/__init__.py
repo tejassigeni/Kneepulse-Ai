@@ -14,9 +14,13 @@ from processing.models import (
 )
 from processing.pipeline import process_raw_samples
 from processing.scoring import (
+    DEFAULT_CATEGORY_RULES,
+    SCORE_CONFIG_VERSION,
     ExercisePerformanceScore,
     ExerciseTargets,
+    ScoreCategoryRule,
     ScoreComponent,
+    ScoringConfig,
     compute_exercise_performance_score,
 )
 from processing.streaming import LiveMovementProcessor, LiveTelemetrySnapshot
@@ -24,6 +28,8 @@ from processing.validation import SignalValidationError
 
 __all__ = [
     "ALGORITHM_VERSION",
+    "DEFAULT_CATEGORY_RULES",
+    "SCORE_CONFIG_VERSION",
     "CalibrationResult",
     "ExercisePerformanceScore",
     "ExerciseTargets",
@@ -35,7 +41,9 @@ __all__ = [
     "OrientationSeries",
     "ProcessingConfig",
     "RepetitionMetrics",
+    "ScoreCategoryRule",
     "ScoreComponent",
+    "ScoringConfig",
     "SessionProcessingResult",
     "SignalValidationError",
     "ValidationReport",

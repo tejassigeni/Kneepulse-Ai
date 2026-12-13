@@ -12,6 +12,7 @@ export function PatientLoginPage() {
   const [mode, setMode] = useState<AuthMode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [confirmPassword, setConfirmPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -37,18 +38,19 @@ export function PatientLoginPage() {
     setSubmitting(true)
 
     try {
+      const cleanEmail = email.trim()
       if (mode === 'login') {
-        await login(email, password, 'patient')
+        await login(cleanEmail, password, 'patient')
         navigate('/patient', { replace: true })
       } else if (mode === 'register') {
         if (password !== confirmPassword) {
           setError('Passwords do not match.')
           return
         }
-        await registerPatient(email, password, displayName)
+        await registerPatient(cleanEmail, password, displayName.trim())
         navigate('/patient', { replace: true })
       } else {
-        const res = await authApi.forgotPassword({ email, role: 'patient' })
+        const res = await authApi.forgotPassword({ email: cleanEmail, role: 'patient' })
         setInfoMessage(
           res.development_note ? `${res.message} ${res.development_note}` : res.message,
         )
@@ -200,21 +202,31 @@ export function PatientLoginPage() {
                     </button>
                   )}
                 </div>
-                <input
-                  id="patient-password"
-                  type="password"
-                  required
-                  minLength={mode === 'register' ? 8 : 1}
-                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
-                />
-                {mode === 'register' && (
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Minimum 8 characters with at least one letter and one number.
-                  </p>
-                )}
+                <div className="relative mt-1">
+                  <input
+                    id="patient-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={mode === 'register' ? 8 : 1}
+                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 pr-14 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-2 flex items-center text-xs font-medium text-slate-500 hover:text-slate-800"
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {mode === 'register'
+                    ? 'Minimum 8 characters with at least one letter and one number.'
+                    : 'Case-sensitive; ensure no extra spaces when pasting.'}
+                </p>
               </div>
             )}
 

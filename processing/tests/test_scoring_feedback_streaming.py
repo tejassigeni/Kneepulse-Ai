@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from processing.feedback import MovementFeedbackEngine
 from processing.pipeline import process_raw_samples
-from processing.scoring import ExerciseTargets, compute_exercise_performance_score
+from processing.scoring import ExerciseTargets, ScoringConfig, compute_exercise_performance_score
 from processing.streaming import LiveMovementProcessor
 from sensor_simulator.exporters import stream_to_records
 from sensor_simulator.generators import simulate
@@ -40,7 +40,7 @@ def test_explainable_performance_score_computed_and_insufficient_data():
     insufficient = compute_exercise_performance_score({"overall_rom_deg": 75.0}, [object()], targets=targets)
     assert insufficient.status == "insufficient_data"
     assert insufficient.overall_score is None
-    assert "not a measure of medical recovery" in insufficient.disclaimer.lower()
+    assert "not a medical recovery score" in insufficient.disclaimer.lower()
 
     # Normal execution against target
     proc_norm = process_raw_samples(_sim_records("normal", repetitions=4), targets=targets)
@@ -125,3 +125,32 @@ def test_feedback_engine_flags_unstable_sensor_and_speed_variation():
     codes = {ev.code for ev in events}
     assert "sensor_unstable" in codes
     assert "speed_variation" in codes
+
+
+def test_scoring_missing_metrics_custom_weights_and_poor_quality_gate():
+    targets = ExerciseTargets(target_repetitions=4, target_rom_deg=80.0, target_rep_duration_s=3.5)
+
+    # Poor sensor quality (> 20% dropped) withholds numeric score
+    poor = compute_exercise_performance_score(
+        {"overall_rom_deg": 80.0, "consistency_score": 92.0, "repetition_count": 4},
+        targets=targets,
+        dropped_sample_pct=25.0,
+    )
+    assert poor.status == "insufficient_data"
+    assert poor.overall_score is None
+    assert poor.category_code == "insufficient_data"
+
+    # Missing tempo measurement -> re-normalizes remaining available component weights without inventing data
+    partial = compute_exercise_performance_score(
+        {"overall_rom_deg": 80.0, "consistency_score": 90.0, "repetition_count": 4},
+        targets=targets,
+        scoring_config=ScoringConfig(config_version="score-cfg-custom-1"),
+    )
+    assert partial.status == "computed"
+    assert partial.config_version == "score-cfg-custom-1"
+    assert "tempo_consistency" in partial.missing_components
+    assert abs(sum(partial.effective_weights.values()) - 1.0) < 1e-4
+    tempo_comp = next(c for c in partial.components if c.name == "tempo_consistency")
+    assert tempo_comp.available is False
+    assert tempo_comp.score_0_100 is None
+

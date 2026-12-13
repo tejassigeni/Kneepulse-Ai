@@ -49,6 +49,11 @@ class SessionFeatureVector:
     metrics: dict[str, float]
     symptoms: SymptomFeatures | None = None
     label: str | None = None
+    exercise_type: str = "seated_knee_flexion_extension"
+    affected_limb: str = "right"
+    session_status: str = "completed"
+    data_quality_dropped_pct: float | None = None
+    repetition_count: int | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -58,6 +63,11 @@ class SessionFeatureVector:
             "metrics": dict(self.metrics),
             "symptoms": self.symptoms.to_dict() if self.symptoms else None,
             "label": self.label,
+            "exercise_type": self.exercise_type,
+            "affected_limb": self.affected_limb,
+            "session_status": self.session_status,
+            "data_quality_dropped_pct": self.data_quality_dropped_pct,
+            "repetition_count": self.repetition_count,
         }
 
 
@@ -79,6 +89,9 @@ def extract_session_features(
     metric_rows: Iterable[object],
     symptom_rows: Iterable[object] | None = None,
     label: str | None = None,
+    exercise_type: str = "seated_knee_flexion_extension",
+    affected_limb: str = "right",
+    session_status: str = "completed",
 ) -> SessionFeatureVector:
     """Convert stored full-session metrics and optional symptom reports into a feature vector."""
     metrics: dict[str, float] = {}
@@ -117,4 +130,11 @@ def extract_session_features(
         metrics=metrics,
         symptoms=symptom_feat,
         label=label,
+        exercise_type=exercise_type,
+        affected_limb=affected_limb,
+        session_status=session_status,
+        data_quality_dropped_pct=metrics.get("data_quality_dropped_pct"),
+        repetition_count=(
+            round(metrics["repetition_count"]) if "repetition_count" in metrics else None
+        ),
     )

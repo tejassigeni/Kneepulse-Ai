@@ -5,6 +5,7 @@ import { AuthProvider, ProtectedRoute, useAuth } from './context/AuthContext'
 import { usePatientDashboard } from './hooks/usePatientDashboard'
 import { usePhysioDashboard } from './hooks/usePhysioDashboard'
 import { LiveSessionPage } from './pages/LiveSessionPage'
+import { MyPerformancePage } from './pages/MyPerformancePage'
 import { PatientOverviewPage } from './pages/PatientOverviewPage'
 import { PatientProfilePage } from './pages/PatientProfilePage'
 import { PatientSessionsPage } from './pages/PatientSessionsPage'
@@ -47,6 +48,7 @@ function PatientPortalRoutes() {
       <Routes>
         <Route index element={<PatientOverviewPage state={state} />} />
         <Route path="live" element={<LiveSessionPage state={state} />} />
+        <Route path="performance" element={<MyPerformancePage state={state} />} />
         <Route path="sessions" element={<PatientSessionsPage state={state} />} />
         <Route path="profile" element={<PatientProfilePage state={state} />} />
         <Route path="*" element={<Navigate to="/patient" replace />} />

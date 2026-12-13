@@ -25,6 +25,8 @@ erDiagram
     patients ||--o{ exercise_plans : "assigned_plan"
     physiotherapists ||--o{ exercise_plans : "configures"
     exercise_plans ||--o{ rehabilitation_sessions : "guides"
+    rehabilitation_sessions ||--o{ performance_reports : "interpreted_by"
+    patients ||--o{ performance_reports : "owns_report"
 ```
 
 ## Tables
@@ -44,6 +46,7 @@ erDiagram
 | `user_accounts` | `id` (UUID PK), `email` (unique, indexed), `password_hash` (Argon2id), `role` (`patient\|physiotherapist\|admin`), `patient_id` (unique nullable FK), `physiotherapist_id` (unique nullable FK), `is_active`, `last_login_at`, `created_at`, `updated_at`; role-to-profile exclusivity CHECK | `CASCADE` on patient/physio |
 | `revoked_tokens` | `jti` (String PK), `revoked_at`, `expires_at` (indexed) | Auto-pruned past `expires_at` |
 | `exercise_plans` | `id` (UUID PK), `patient_id` (FK), `physiotherapist_id` (nullable FK), `title`, `exercise_type`, `affected_limb`, `instructions`, `target_repetitions`, `target_rom_deg`, `target_max_flexion_deg`, `target_min_extension_deg`, `target_rep_duration_s`, `target_sessions_per_week`, `clinician_notes`, `status` | `CASCADE` on patient; `SET NULL` on physio |
+| `performance_reports` | `id` (UUID PK), `session_id` (FK), `patient_id` (FK), `report_version`, `scoring_config_version`, `baseline_version`, `target_config_version`, `overall_score`, `score_category`, `data_quality_status`, `report_snapshot` (`JSONB`), `clinician_notes`, `review_status`, `reviewed_by_physiotherapist_id`, `reviewed_at`, `generated_at`; composite FK `(session_id, patient_id) -> rehabilitation_sessions` | `CASCADE` on session; `RESTRICT` on patient |
 
 ## Data Integrity & Cross-Patient Protections
 - **Immutable raw sensor data**: `raw_sensor_samples` uses `ON DELETE RESTRICT` toward `rehabilitation_sessions`, and the ingestion service rejects conflicting updates to existing `(session_id, sensor_segment, limb_side, sequence_number)` rows with `409 Conflict`.

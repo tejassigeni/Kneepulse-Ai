@@ -86,6 +86,44 @@ class PatientBaseline:
         )
 
 
+@dataclass(frozen=True)
+class ExcludedBaselineSession:
+    """Record explaining why a session was excluded from baseline calculation."""
+
+    session_id: str
+    started_at: str
+    reason: str
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
+class ComparableBaselineResult:
+    """Comparable-session baseline output with inclusion/exclusion audit trail."""
+
+    baseline: PatientBaseline
+    exercise_type: str
+    affected_limb: str
+    status: str  # "established" | "building" | "insufficient_data"
+    comparable_candidates: int
+    included_session_ids: list[str]
+    excluded_sessions: list[ExcludedBaselineSession]
+    baseline_note: str
+
+    def to_dict(self) -> dict:
+        return {
+            "baseline": self.baseline.to_dict(),
+            "exercise_type": self.exercise_type,
+            "affected_limb": self.affected_limb,
+            "status": self.status,
+            "comparable_candidates": self.comparable_candidates,
+            "included_session_ids": list(self.included_session_ids),
+            "excluded_sessions": [e.to_dict() for e in self.excluded_sessions],
+            "baseline_note": self.baseline_note,
+        }
+
+
 class PersonalisedBaselineEngine:
     """Learns and incrementally updates individual patient movement baselines."""
 
@@ -137,6 +175,137 @@ class PersonalisedBaselineEngine:
             features=features,
             is_established=len(own) >= self.min_sessions,
             min_sessions_required=self.min_sessions,
+        )
+
+    def fit_comparable(
+        self,
+        patient_id: str,
+        sessions: list[SessionFeatureVector],
+        *,
+        exercise_type: str = "seated_knee_flexion_extension",
+        affected_limb: str = "right",
+        exclude_session_id: str | None = None,
+        as_of: datetime | None = None,
+        max_dropped_pct: float = 15.0,
+        min_reps: int = 2,
+        outlier_z_threshold: float = 3.5,
+    ) -> ComparableBaselineResult:
+        """Fit a like-for-like personal baseline excluding incomplete, low-quality, and outlier runs."""
+        own = [s for s in sessions if s.patient_id == str(patient_id)]
+        own.sort(key=lambda s: (normalize_utc(s.started_at), s.session_id))
+
+        candidates: list[SessionFeatureVector] = []
+        excluded: list[ExcludedBaselineSession] = []
+
+        for ses in own:
+            if exclude_session_id is not None and ses.session_id == str(exclude_session_id):
+                continue
+            if as_of is not None and normalize_utc(ses.started_at) > normalize_utc(as_of):
+                continue
+            if ses.exercise_type != exercise_type or ses.affected_limb != affected_limb:
+                excluded.append(
+                    ExcludedBaselineSession(
+                        session_id=ses.session_id,
+                        started_at=normalize_utc(ses.started_at).isoformat(),
+                        reason=f"non_comparable ({ses.exercise_type}, {ses.affected_limb})",
+                    )
+                )
+                continue
+            if ses.session_status != "completed":
+                excluded.append(
+                    ExcludedBaselineSession(
+                        session_id=ses.session_id,
+                        started_at=normalize_utc(ses.started_at).isoformat(),
+                        reason=f"incomplete_status ({ses.session_status})",
+                    )
+                )
+                continue
+            if ses.repetition_count is not None and ses.repetition_count < min_reps:
+                excluded.append(
+                    ExcludedBaselineSession(
+                        session_id=ses.session_id,
+                        started_at=normalize_utc(ses.started_at).isoformat(),
+                        reason=f"insufficient_repetitions ({ses.repetition_count} < {min_reps})",
+                    )
+                )
+                continue
+            if (
+                ses.data_quality_dropped_pct is not None
+                and ses.data_quality_dropped_pct > max_dropped_pct
+            ):
+                excluded.append(
+                    ExcludedBaselineSession(
+                        session_id=ses.session_id,
+                        started_at=normalize_utc(ses.started_at).isoformat(),
+                        reason=(
+                            f"poor_data_quality (dropped {ses.data_quality_dropped_pct:.1f}% "
+                            f"> {max_dropped_pct:.1f}%)"
+                        ),
+                    )
+                )
+                continue
+            candidates.append(ses)
+
+        comparable_count = len(candidates) + sum(
+            1 for e in excluded if not e.reason.startswith("non_comparable")
+        )
+
+        # Protect established baselines against single-session distortion when >= 4 clean candidates exist.
+        kept = list(candidates)
+        if len(candidates) >= max(4, self.min_sessions + 1):
+            for feat in ("overall_rom_deg", "consistency_score"):
+                vals = np.asarray(
+                    [s.metrics[feat] for s in kept if feat in s.metrics], dtype=np.float64
+                )
+                if vals.size < 4:
+                    continue
+                med = float(np.median(vals))
+                mad = max(
+                    float(np.median(np.abs(vals - med))) * 1.4826,
+                    FEATURE_MIN_SCALE.get(feat, 1.0),
+                )
+                filtered: list[SessionFeatureVector] = []
+                for ses in kept:
+                    v = ses.metrics.get(feat)
+                    if (
+                        v is not None
+                        and abs(v - med) / mad > outlier_z_threshold
+                        and len(kept) - 1 >= self.min_sessions
+                    ):
+                        excluded.append(
+                            ExcludedBaselineSession(
+                                session_id=ses.session_id,
+                                started_at=normalize_utc(ses.started_at).isoformat(),
+                                reason=f"extreme_outlier_{feat} (z={abs(v - med) / mad:.2f})",
+                            )
+                        )
+                    else:
+                        filtered.append(ses)
+                if len(filtered) >= self.min_sessions:
+                    kept = filtered
+
+        baseline = self.fit(patient_id, kept)
+        baseline.baseline_version = f"b-{MODEL_BASELINE_TAG}-n{len(kept)}-{exercise_type}-{affected_limb}"
+
+        if len(kept) >= self.min_sessions:
+            status = "established"
+        elif len(kept) > 0:
+            status = "building"
+        else:
+            status = "insufficient_data"
+
+        return ComparableBaselineResult(
+            baseline=baseline,
+            exercise_type=exercise_type,
+            affected_limb=affected_limb,
+            status=status,
+            comparable_candidates=comparable_count,
+            included_session_ids=[s.session_id for s in kept],
+            excluded_sessions=excluded,
+            baseline_note=(
+                "Personalised baseline summarises your own comparable historical sessions and is "
+                "never automatically treated as a clinical or healthy target."
+            ),
         )
 
     def update(

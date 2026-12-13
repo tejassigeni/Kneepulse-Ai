@@ -75,3 +75,8 @@ flowchart LR
   backed by `LiveMovementProcessor` + `MovementFeedbackEngine`, explainable 0–100
   `exercise_performance_score`, and automated `SessionSummaryResponse`. See
   [rbac-security.md](architecture/rbac-security.md) and [api-reference.md](api/api-reference.md).
+- **Phase 8.2 (Personalised Performance Report)** — `My Performance` (`/patient/performance`) and
+  clinician `DetailedPerformanceReportPanel`: comparable-session baseline engine (`fit_comparable`
+  excluding incomplete/low-quality/outlier sessions), configurable `ScoringConfig`, deterministic
+  rule-based plain-English interpretation engine (`interpretation_engine.py`), and immutable
+  PostgreSQL `performance_reports` snapshot storage with clinician review workflow.

@@ -10,6 +10,7 @@ export function PhysioLoginPage() {
   const [forgotMode, setForgotMode] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
@@ -26,11 +27,12 @@ export function PhysioLoginPage() {
     setSubmitting(true)
 
     try {
+      const cleanEmail = email.trim()
       if (!forgotMode) {
-        await login(email, password, 'physiotherapist')
+        await login(cleanEmail, password, 'physiotherapist')
         navigate('/physio', { replace: true })
       } else {
-        const res = await authApi.forgotPassword({ email, role: 'physiotherapist' })
+        const res = await authApi.forgotPassword({ email: cleanEmail, role: 'physiotherapist' })
         setInfoMessage(
           res.development_note ? `${res.message} ${res.development_note}` : res.message,
         )
@@ -148,15 +150,28 @@ export function PhysioLoginPage() {
                     Forgot password?
                   </button>
                 </div>
-                <input
-                  id="physio-password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
-                />
+                <div className="relative mt-1">
+                  <input
+                    id="physio-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 pr-14 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-2 flex items-center text-xs font-medium text-slate-500 hover:text-slate-800"
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Case-sensitive; ensure no extra spaces when pasting.
+                </p>
               </div>
             )}
 
